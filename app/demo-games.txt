@@ -1,0 +1,99 @@
+# =============================================================================
+# demo-games.txt : liste des jeux factices du mode démo
+# -----------------------------------------------------------------------------
+# Une ligne = un fichier à créer, au format  roms/<système>/<nom du jeu>.<extension>
+#   - le préfixe « roms/ » est facultatif (« switch2/Mario Kart World.nup » marche aussi) ;
+#   - <système> = identifiant de app/systems.json (nes, ps2, switch2…) ;
+#   - les lignes vides et celles qui commencent par # sont ignorées ;
+#   - UTF-8, accents et apostrophes autorisés ; « / » ou « \ » comme séparateur.
+# Ajoutez, retirez ou renommez librement, puis relancez la démo.
+# Les fichiers sont créés dans ROM-DEMO/ (jamais dans roms/).
+# =============================================================================
+
+roms/switch2/Mario Kart World.nup
+roms/switch2/Zelda - Ocarina of Time.exe
+roms/switch2/Star Fox.app
+
+roms/arcade/Street Fighter II - The World Warrior.zip
+roms/arcade/Final Fight.chd
+roms/arcade/Alien vs. Predator.7z
+
+roms/neogeo/Metal Slug.zip
+roms/neogeo/The King of Fighters '98.7z
+roms/neogeo/Garou - Mark of the Wolves.neo
+
+roms/naomi/Crazy Taxi.zip
+roms/naomi/Marvel vs. Capcom 2.chd
+roms/naomi/Metal Slug 6.lst
+
+roms/model2/Daytona USA.zip
+roms/model2/Virtua Fighter 3.zip
+roms/model2/Scud Race.zip
+
+roms/dos/Doom.exe
+roms/dos/Monkey Island 2 - LeChuck's Revenge.com
+roms/dos/Duke Nukem 3D.bat
+
+roms/windows/Half-Life.iso
+roms/windows/Age of Empires II.bin
+roms/windows/Diablo II.cue
+
+roms/teknoparrot/Street Fighter IV.exe
+roms/teknoparrot/Battle Fantasia.bin
+roms/teknoparrot/Mario Kart Arcade GP DX.iso
+
+roms/ps2/Gran Turismo 3 - A-Spec.iso
+roms/ps2/God of War II.bin
+roms/ps2/Shadow of the Colossus.img
+
+roms/switch/The Legend of Zelda - Breath of the Wild.nsp
+roms/switch/Super Mario Odyssey.xci
+roms/switch/Animal Crossing - New Horizons.nsz
+
+roms/nds/Nintendogs.nds
+roms/nds/Pokémon Diamant.srl
+roms/nds/Mario Kart DS.nds
+
+roms/gb/Pokémon Rouge.gb
+roms/gb/Tetris.gb
+roms/gb/Super Mario Land.gb
+
+roms/ps4/God of War.pkg
+roms/ps4/Marvel's Spider-Man.bin
+roms/ps4/Bloodborne.pkg
+
+roms/psx/Gran Turismo.bin
+roms/psx/Final Fantasy VII.cue
+roms/psx/Metal Gear Solid.img
+
+roms/wii/Wii Sports.wbfs
+roms/wii/Super Mario Galaxy.iso
+roms/wii/The Legend of Zelda - Twilight Princess.ciso
+
+roms/ps5/Demon's Souls.pkg
+roms/ps5/Returnal.tar
+roms/ps5/Astro's Playroom.pkg
+
+roms/ps3/Gran Turismo 5.iso
+roms/ps3/Uncharted - Drake's Fortune.bin
+roms/ps3/God of War III.elf
+
+roms/xbox360/Halo 3.iso
+roms/xbox360/Gears of War.xex
+roms/xbox360/Forza Motorsport 2.xiso
+
+roms/gba/Pokémon Rubis.gba
+roms/gba/Metroid Fusion.agb
+roms/gba/The Legend of Zelda - The Minish Cap.gba
+
+roms/psp/God of War - Chains of Olympus.iso
+roms/psp/Monster Hunter Freedom Unite.cso
+roms/psp/Crisis Core - Final Fantasy VII.pbp
+
+roms/3ds/Mario Kart 7.3ds
+roms/3ds/Pokémon X.cia
+roms/3ds/Fire Emblem Awakening.cci
+
+roms/nes/Super Mario Bros..nes
+roms/nes/The Legend of Zelda.unf
+roms/nes/Metroid.nes

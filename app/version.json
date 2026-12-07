@@ -1,0 +1,108 @@
+{
+  "version": "0.9.0",
+  "stage": "beta",
+  "notes": [
+    {
+      "date": "2026-11-14",
+      "version": "0.9.0",
+      "paragraphs": [
+        "Cette version introduit le mode Recalbox. La ludothèque peut consulter la collection d'une Recalbox présente sur le réseau local, par son API, et y lancer un jeu depuis une fiche. Un bandeau indique le jeu en cours sur la Recalbox. Dans ce mode, seuls les systèmes et les jeux de la Recalbox sont affichés ; la démo, le scrap et le mode édition sont indisponibles.",
+        "La consultation se fait en lecture seule. Un bandeau invite à renseigner le partage réseau de la Recalbox dans les paramètres ; il disparaît lorsque le partage est renseigné et accessible. Le scrap et la modification des fiches par ce partage feront l'objet d'une version ultérieure.",
+        "Les paramètres proposent désormais un mode de démarrage : classique (collection locale), Recalbox ou plein écran. Un bouton de l'accueil permet de passer d'une source à l'autre à tout moment."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.6",
+      "paragraphs": [
+        "Correction de l'enregistrement de la configuration du scraper depuis la page Scrap : lorsqu'un champ était vide dans scraper.ini, la nouvelle valeur était écrite sur la ligne suivante, ce qui ajoutait une ligne à chaque enregistrement et rendait le fichier illisible. La valeur est désormais écrite sur la ligne de sa clé.",
+        "Le fichier est relu avant d'être écrit : si le résultat n'est pas conforme, la modification est annulée et scraper.ini reste intact. Les lignes orphelines laissées par l'ancienne version sont retirées au prochain enregistrement, et la page signale un fichier illisible. Le caractère « % » est accepté dans les mots de passe.",
+        "Le script de démarrage du serveur vérifie désormais la présence du nouveau référentiel des systèmes (systemlist.xml) au lieu de l'ancien systems.json."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.5",
+      "paragraphs": [
+        "Le référentiel des systèmes adopte le format systemlist.xml du projet Recalbox. Il réunit 168 systèmes : les 151 systèmes de Recalbox, avec leurs UUID officiels et leurs émulateurs, et 17 systèmes propres à la ludothèque, dotés d'un UUID généré une fois pour toutes. Le fichier systems.json est supprimé.",
+        "Les informations sans équivalent dans ce format sont conservées dans un fichier compagnon, systems-info.json : plateforme IGDB, alias de dossiers, extensions supplémentaires et données ScreenScraper (système parent, noms par région et par front-end, compagnie, dates de production, type de ROM, support d'origine, visuels disponibles).",
+        "Une page Systèmes présente ce référentiel, avec recherche, tris et filtres mémorisés (fabricant, type, période, systèmes possédant des jeux). Un bouton actualise les informations depuis ScreenScraper et télécharge, pour chaque système, le logo, la photo et le fanart de la région Europe ou France. Les noms de systèmes affichés dans la ludothèque sont désormais ceux du référentiel."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.4",
+      "paragraphs": [
+        "Cette version complète le mode édition par la gestion des médias. Un bouton « Médias » affiche, pour chaque jeu, les images, la vidéo et le manuel avec la possibilité de les remplacer, de les supprimer (avec ou sans suppression du fichier) ou d'ajouter un nouveau média. Une image existante peut être désignée comme jaquette de la page d'accueil.",
+        "Les cartes sont gérées de la même manière : envoi d'une image, titre modifiable, suppression. Les envois sont contrôlés : extensions autorisées par type de média, taille maximale, et vérification que le contenu du fichier correspond à son extension. Une barre indique la progression de l'envoi.",
+        "Les médias ajoutés ou remplacés sont, comme les autres corrections, conservés lors d'un nouveau scrap. Les fichiers sont rangés dans le dossier media du système concerné."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.3",
+      "paragraphs": [
+        "Le mode édition propose désormais le bouton « Re-scrapper ce jeu ». Il relance le scraper sur un seul jeu, avec une barre de progression et le journal des opérations. Il est possible d'indiquer à cette occasion un identifiant ScreenScraper ou IGDB, ainsi que le moteur de traduction.",
+        "Les champs corrigés à la main sont conservés lors d'un re-scrap. Une case « Écraser aussi mes corrections » permet de revenir aux valeurs fournies par les sources. Le gamelist.xml est sauvegardé avant d'être régénéré, et seul le jeu concerné est retraité.",
+        "La gestion des médias (images, vidéo, manuel, cartes) sera livrée dans la version 0.8.4."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.2",
+      "paragraphs": [
+        "Cette version introduit le mode édition, activable dans Paramètres. Lorsqu'il est actif, chaque fiche propose un bouton « Modifier » : le titre, la description, la date de sortie, le développeur, l'éditeur, les genres, le nombre de joueurs, la région, les langues, la note et le favori peuvent être corrigés depuis l'interface. Le fichier, le CRC32 et le MD5 restent affichés en lecture seule.",
+        "Chaque correction est écrite dans le gamelist.xml du système, après une sauvegarde horodatée, et mémorisée à part. Un nouveau scrap conserve les champs corrigés à la main. Les favoris sont inscrits dans la balise standard <favorite> du gamelist.xml. Si un outil tiers remplace ce fichier, la page détecte l'écart et propose de réappliquer les corrections.",
+        "Le re-scrap d'un jeu isolé et la gestion des médias (images, vidéo, manuel, cartes) seront livrés dans les versions 0.8.3 et 0.8.4."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8.1",
+      "paragraphs": [
+        "Cette version enrichit la consultation de la ludothèque. Le tri peut désormais porter sur le nom, la note, l'année, le système, l'éditeur, le genre ou le nombre de joueurs. Un panneau de filtres permet de combiner éditeur, nombre de joueurs, période de sortie, note minimale et absence de jaquette ; ces choix sont mémorisés d'une visite à l'autre.",
+        "Trois modes d'affichage sont proposés : la grille, avec une taille de vignettes réglable ; la liste dense, qui présente sur une ligne le titre, le système, l'année, le genre, la note et le nombre de joueurs ; et le mode canapé, plein écran, conçu pour la manette. Dans ce dernier, les boutons LB et RB changent de système, ou de jeu lorsqu'une fiche est ouverte, et le bouton Y gère les favoris.",
+        "Une page de statistiques indique le nombre de jeux par système, la proportion de jeux scrappés et les jeux sans jaquette, avec un accès direct à la liste de ces derniers."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.8",
+      "paragraphs": [
+        "Le scrapper passe à l'âge adulte : il sait maintenant dire ce qu'il va faire avant de le faire. Le bouton « Estimer avant de lancer » vous annonce le nombre de jeux à interroger, le nombre d'appels, la durée approximative et ce qu'il reste de votre quota ScreenScraper du jour. Plus de mauvaises surprises à 3 h du matin.",
+        "Pour les noobs : un robot qui se trompe de jeu, ça arrive (« Tetris » n'est pas toujours le Tetris auquel vous pensez). La nouvelle section « Jeux non reconnus » liste les orphelins ; vous collez l'identifiant ScreenScraper ou IGDB du bon jeu, vous cliquez, et il revient chercher la bonne fiche. Comme donner l'adresse exacte au livreur.",
+        "Côté flemme (la vraie vertu du geek) : l'option « nouveaux jeux seulement » ne s'occupe que de ce qui a été ajouté depuis la dernière fois, et le scrap peut être programmé chaque jour ou chaque semaine tant que le serveur tourne. Vous pouvez aussi éditer scraper.ini depuis la page, avec des boutons pour tester vos connexions. Les clés restent masquées, les commentaires du fichier intacts, et une sauvegarde est faite à chaque enregistrement.",
+        "Petite correction de sécurité au passage : les messages d'erreur réseau ne peuvent plus laisser traîner vos identifiants dans le journal. Et sur la page d'accueil comme dans les fiches, la jaquette « box » passe devant les autres images."
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "version": "0.7",
+      "paragraphs": [
+        "Le moment que vous attendiez tous : le scrapper est là, et il est dans la maison. Fini de jongler avec un logiciel externe : Paramètres › Scrap, vous cochez les systèmes, vous cliquez, et le script part chercher jaquettes, descriptions, dates et vidéos sur ScreenScraper, IGDB et compagnie, avec une barre de progression et un journal qui défile (hypnotique, on ne juge pas).",
+        "Pour les noobs : un scrap, c'est un robot poli qui frappe à la porte de bases de données en demandant « c'est quoi, ce jeu ? » pour chacun de vos fichiers. Il traduit même les descriptions en français. Vos identifiants restent dans app/scraper/scraper.ini et ne sont jamais affichés dans la page.",
+        "Côté sécurité : si un gamelist.xml existe déjà, il est remplacé, mais l'ancien est sauvegardé en gamelist-AAAA-MM-JJ-HH-MM.bak. Oui, on pense à votre moi du futur qui aura forcément cliqué trop vite. Et ça marche pareil sous Windows (.bat), macOS et Linux (.sh).",
+        "Le conseil du geek : essayez d'abord la démo sans scrap, puis avec. La différence entre « liste de fichiers » et « vitrine de collectionneur » est assez parlante. Le référentiel des systèmes (systems.json) a aussi grossi : Wii U, PS Vita, Xbox, Xbox One et quelques alias ont rejoint la fête."
+      ]
+    },
+    {
+      "date": "2026-11-12",
+      "version": "0.6",
+      "paragraphs": [
+        "Posez la souris : la ludothèque se joue désormais comme un jeu. Au clavier, les flèches passent d'une vignette à l'autre, Entrée ou Espace ouvre la fiche, Échap ou Retour arrière la referme. À la manette, la croix directionnelle ou le stick gauche déplacent le curseur, A valide et B revient en arrière.",
+        "Dans une fiche, on peut changer de média, lancer la vidéo et faire défiler le texte sans rien toucher d'autre que la manette. Bref, vous pouvez choisir votre prochain jeu depuis le canapé, sans vous lever pour attraper la souris (et sans renverser le café).",
+        "Et ce n'est pas tout, petits padawans : vous n'avez pas de ROM sous la main, ou vous avez la flemme de configurer dix logiciels avant de voir à quoi ça ressemble ? Rien de plus simple : Paramètres › Démo › « Lancer la démo ». Deux clics, et la ludothèque se remplit d'une soixantaine de jeux fantômes (Mario Kart, Zelda, Doom…) rangés dans un dossier ROM-DEMO. Pas de panique : vos vrais jeux ne sont jamais touchés. Un bandeau orange vous rappelle que vous êtes en démo, et un bouton « Désactiver la démo » vous ramène à la réalité. C'est tout de même mieux que de se taper une longue configuration pour voir à quoi ça ressemble ^^",
+        "Sous le capot, pour les curieux : la liste des jeux factices vit dans un simple fichier texte (app/demo-games.txt, à éditer sans peur), les noms de fichiers sont nettoyés pour passer sous Windows, macOS et Linux (adieu les accents qui font des caprices), la recherche ne tient plus compte des accents (« pokemon » trouve « Pokémon »), les systèmes sans gamelist.xml s'affichent quand même avec leur nom de fichier, et on a ajouté Arcade, Naomi, Model 2, DOS, Windows, TeknoParrot et Xbox 360 à la liste des systèmes. Bref : on a essayé de rendre le tout idiot-proof. Si vous trouvez un bug quand même, c'est une fonctionnalité non documentée."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "version": "0.5",
+      "paragraphs": [
+        "Il existe plein de frontends de ludothèque, souvent à la configuration alambiquée, trop lourds, et franchement pénibles dès qu'il s'agit d'ajouter une image ou une info de plus. On a tous passé une soirée à renommer des jaquettes à la main en se demandant pourquoi on n'avait pas choisi la pétanque.",
+        "C'est là qu'interviennent les logiciels de scrap. Le principe : ils parcourent vos ROM, reconnaissent chaque jeu (par son nom ou son empreinte), puis vont chercher en ligne, dans des bases comme ScreenScraper, la jaquette, la description, la date de sortie, le genre, la vidéo et parfois même le manuel. Le tout est rangé dans un fichier gamelist.xml, à côté de vos jeux. Bref, du ménage fait par quelqu'un d'autre.",
+        "Pour l'instant, cette interface web vous permet simplement de parcourir votre bibliothèque depuis un navigateur Internet, en lisant les fichiers gamelist.xml existants. Mais bientôt, vous aurez un vrai scrapper moderne avec tout plein d'options. (Promis, d'ici là, on range les jaquettes.)"
+      ]
+    }
+  ]
+}

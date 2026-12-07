@@ -1,0 +1,42 @@
+; =============================================================================
+;  Configuration de gamelist_fr.py - à placer dans /d/Emulation/tools
+;  Les variables d'environnement suivantes, si elles existent, sont
+;  prioritaires : SS_DEVID, SS_DEVPASSWORD, SS_USER, SS_PASSWORD,
+;  IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, DEEPL_API_KEY
+;  Ne partage pas ce fichier une fois rempli : il contient tes mots de passe.
+; =============================================================================
+
+[general]
+; Dossier racine des roms (format Git Bash accepté)
+roms = /d/Emulation/roms
+
+[screenscraper]
+; Étape 1. Identifiants DÉVELOPPEUR : à demander sur le forum ScreenScraper
+; (sans eux, l'étape 1 est ignorée).
+devid =
+devpassword =
+; Ton compte utilisateur ScreenScraper (gratuit), pour de meilleurs quotas
+user =
+
+
+Geekmag
+Geekmag
+password =
+Scraptaht
+Scrapthat
+
+[igdb]
+; Étape 2. Créer une application sur https://dev.twitch.tv/console/apps
+; (OAuth Redirect URL : http://localhost, catégorie : Application Integration)
+client_id =
+
+client_secret =
+
+
+[traduction]
+; Étape 3. auto | deepl | argos | aucune
+;   auto  : DeepL si une clé est renseignée, sinon Argos s'il est installé
+;   argos : hors ligne, nécessite "pip install argostranslate"
+mode = auto
+; Clé API DeepL (offre gratuite : https://www.deepl.com/pro-api)
+deepl_key =0dd35980-7373-494d-aa53-f5ca0dd292de:fx

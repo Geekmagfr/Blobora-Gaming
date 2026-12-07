@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aide – Ma ludothèque</title>
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--text:#1b1d29;--muted:#6b6f85;--accent:#2f5bea;--line:#e2e4ee;--chip:#e9ecf8}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--surface:#1e212d;--text:#eceef6;--muted:#9a9eb5;--accent:#7b9bff;--line:#2d3142;--chip:#2a2e42}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:12px;align-items:center}
+header h1{font-size:22px;margin:0 auto 0 0}
+.btn{background:var(--chip);color:var(--text);border-radius:12px;padding:8px 14px;text-decoration:none;font-weight:600}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+nav a{background:var(--chip);color:var(--text);text-decoration:none;border-radius:999px;padding:4px 14px;font-size:14px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 22px 16px;margin-bottom:16px}
+h2{font-size:20px}
+code{background:var(--chip);border-radius:6px;padding:1px 6px;font-size:.92em}
+pre{background:var(--chip);border-radius:12px;padding:14px;overflow:auto;font-size:14px;line-height:1.45}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:600}
+.note{border-left:4px solid var(--accent);background:var(--chip);padding:8px 14px;border-radius:0 12px 12px 0}
+</style>
+</head>
+<body data-back="../../index.html">
+<header><h1>📖 Aide de la ludothèque</h1><a class="btn" href="about.html">À propos</a><a class="btn" href="../../index.html">← Retour à la ludothèque</a></header>
+<div class="wrap">
+<nav>
+  <a href="#principe">Principe</a><a href="#arbo">Arborescence</a><a href="#scrap">Faire le scrap</a><a href="#champs">Champs lus</a>
+  <a href="#demo">Démo</a><a href="#commandes">Commandes</a><a href="#lancer">Lancer</a><a href="#systemes">Systèmes</a><a href="#faq">FAQ</a>
+</nav>
+
+<section id="principe">
+<h2>Principe</h2>
+<p>La ludothèque ne stocke aucune fiche à elle. Elle lit ce que produit un <strong>scraper</strong> (le scrap de Recalbox, ou un autre outil) : un fichier <code>gamelist.xml</code> et un dossier <code>media/</code> dans le dossier de chaque système. C'est le format d'EmulationStation, utilisé par Recalbox.</p>
+<p>Le serveur local (<code>app/server.py</code>) ne sert jamais les ROM et ne touche jamais à votre dossier <code>roms/</code>. Il n'écrit que cinq choses, et seulement depuis cet ordinateur : les réglages du mode démo et du scrap programmé (<code>app/settings.json</code>), le dossier <code>ROM-DEMO/</code>, votre <code>app/scraper/scraper.ini</code> quand vous l'enregistrez depuis la page Scrap (avec sauvegarde <code>.bak</code>), les informations et visuels des systèmes quand vous les actualisez (<code>app/systems-info.json</code>, <code>app/systems-media/</code>), et — uniquement quand vous lancez un scrap depuis la page Scrap — les <code>gamelist.xml</code> et <code>media/</code> du dossier choisi (avec sauvegarde <code>gamelist-AAAA-MM-JJ-HH-MM.bak</code>). En accès réseau, il est en lecture seule.</p>
+<p class="note">Compatibilité : la page lit les balises courantes d'EmulationStation (liste ci-dessous). Elle a été testée avec un fichier d'exemple, pas encore avec un scrap Recalbox réel : si un champ de votre <code>gamelist.xml</code> ne s'affiche pas, c'est probablement une balise non prévue.</p>
+</section>
+
+<section id="arbo">
+<h2>Arborescence</h2>
+<pre><code>ludothèque/
+├── index.html                 la page d'accueil
+├── roms/                      vos jeux (ou directement la racine)
+│   ├── snes/
+│   │   ├── Super Mario World (Europe).sfc
+│   │   ├── gamelist.xml
+│   │   └── media/
+│   │       ├── images/…
+│   │       └── videos/…
+│   └── psx/ …
+├── ROM-DEMO/                  ludothèque factice (créée par le mode démo)
+└── app/                       tout le fonctionnement
+    ├── start_web-server.sh/.bat  lance le serveur (-I = questions)
+    ├── server.py              serveur local
+    ├── demo.sh/.bat / demo.py créent la ludothèque de démonstration
+    ├── scraper/               le scraper (scraper.py, scraper.ini, scrap.sh/.bat)
+    ├── demo-games.txt         liste des jeux factices (modifiable)
+    ├── settings.json          réglages (créé par la page Paramètres)
+    ├── systemlist.xml         référentiel des systèmes (format Recalbox)
+    ├── systems-info.json      compagnon : IGDB, alias, données ScreenScraper
+    ├── systems-media/         logo, photo et fanart des systèmes
+    ├── version.json           numéro de version + notes de version
+    ├── pages/                 pages HTML annexes (help, settings, about…)
+    └── assets/                fichiers communs (footer.js…)</code></pre>
+<p>Les dossiers de systèmes portent les noms Recalbox (<code>snes</code>, <code>psx</code>, <code>megadrive</code>…). Le serveur cherche dans <code>roms/</code> s'il existe, sinon à la racine ; seuls les dossiers qui contiennent un <code>gamelist.xml</code> apparaissent.</p>
+</section>
+
+<section id="scrap">
+<h2>Faire le scrap</h2>
+<p><strong>Scraper intégré :</strong> <em>Paramètres › Scrap</em> (<a href="scrap.html">page Scrap</a>) lance <code>app/scraper/scraper.py</code> avec ses options ; en ligne de commande : <code>app/scraper/scrap.sh</code> (macOS, Linux) ou <code>app\scraper\scrap.bat</code> (Windows). Identifiants dans <code>app/scraper/scraper.ini</code>. Voir le <a href="scraper-guide.html">guide du scraper</a>.</p>
+<p>La page n'impose aucun outil, elle lit le résultat. Options :</p>
+<table>
+<tr><th>Outil</th><th>Où</th><th>Remarque</th></tr>
+<tr><td>Scraper intégré de Recalbox</td><td>sur la machine Recalbox (menu <em>Scraper</em>, source ScreenScraper)</td><td>Écrit <code>gamelist.xml</code> et <code>media/</code> dans le dossier de chaque système ; recopiez-les ensuite à côté de vos ROM.</td></tr>
+<tr><td>Skyscraper</td><td>macOS / Linux, en ligne de commande</td><td>Peut exporter au format EmulationStation.</td></tr>
+<tr><td>Skraper, ARRM</td><td>Windows (ou Wine)</td><td>Ne fonctionnent pas sur macOS moderne (Mono 64 bits).</td></tr>
+</table>
+<p>Dans tous les cas, la langue des descriptions se règle dans l'outil de scrap.</p>
+</section>
+
+<section id="champs">
+<h2>Champs lus dans gamelist.xml</h2>
+<table>
+<tr><th>Balise</th><th>Usage dans la page</th></tr>
+<tr><td><code>path</code></td><td>nom du fichier (affiché dans « Fichier »), identifiant du jeu</td></tr>
+<tr><td><code>name</code></td><td>titre (à défaut : nom du fichier)</td></tr>
+<tr><td><code>desc</code></td><td>description</td></tr>
+<tr><td><code>image</code>, <code>thumbnail</code>, <code>fanart</code>, <code>titleshot</code>, <code>marquee</code>, <code>wheel</code>, <code>boxart</code>, <code>screenshot</code></td><td>jaquette (la première trouvée) et carrousel du détail</td></tr>
+<tr><td><code>video</code></td><td>lecteur vidéo en tête du carrousel</td></tr>
+<tr><td><code>box</code></td><td>boîtier, ajouté au carrousel</td></tr>
+<tr><td><code>manual</code></td><td>bouton « Manuel (PDF) » dans la fiche</td></tr>
+<tr><td><code>maps</code> / <code>map</code> (<code>path</code>, <code>title</code>)</td><td>section « Cartes » de la fiche</td></tr>
+<tr><td><code>hash</code>, <code>md5</code></td><td>affichés en bas de la fiche</td></tr>
+<tr><td><code>provider</code>, <code>genreid</code>, attributs <code>id</code> / <code>source</code>, <code>folder</code></td><td>ignorés</td></tr>
+<tr><td><code>rating</code></td><td>note de 0 à 1, affichée en étoiles</td></tr>
+<tr><td><code>releasedate</code></td><td>date au format <code>AAAAMMJJT000000</code></td></tr>
+<tr><td><code>developer</code>, <code>publisher</code>, <code>genre</code>, <code>players</code>, <code>region</code>, <code>lang</code></td><td>fiche détaillée ; <code>genre</code> alimente le filtre (séparer par des virgules)</td></tr>
+<tr><td><code>favorite</code>, <code>hidden</code></td><td>favori au départ ; jeu masqué</td></tr>
+</table>
+<p>Les chemins doivent être relatifs au dossier du système (<code>./media/…</code>). Les chemins absolus ou <code>~/</code> sont ignorés. Les balises <code>&lt;folder&gt;</code> sont ignorées.</p>
+</section>
+
+<section id="demo">
+<h2>Mode démo</h2>
+<p>Pour tester l'interface sans aucune ROM : <strong>Paramètres › Démo › Lancer la démo</strong> (ou le bouton en haut de la page d'accueil). Cela crée <code>ROM-DEMO/</code> avec un dossier par système et des fichiers factices d'après <code>app/demo-games.txt</code>. Tant que la démo est active, la page parcourt <code>ROM-DEMO</code> et un bandeau orange le rappelle ; « Désactiver la démo » ramène à votre dossier <code>roms</code>. « Supprimer les fichiers de démo » efface <code>ROM-DEMO</code> (uniquement s'il a été créé par la démo).</p>
+<p>Sans le navigateur : <code>./app/demo.sh</code> (macOS, Linux) ou <code>app\demo.bat</code> (Windows) ; <code>--remove</code> supprime la démo.</p>
+<p>Les fichiers factices contiennent quelques lignes de texte (donc des empreintes différentes). Sans scrap, les jeux apparaissent sans jaquette, avec leur titre tiré du nom de fichier ; passez un logiciel de scrap sur <code>ROM-DEMO</code> pour obtenir de vraies fiches. Pour modifier la liste, éditez <code>app/demo-games.txt</code> : une ligne par fichier, <code>roms/&lt;système&gt;/&lt;jeu&gt;.&lt;extension&gt;</code>.</p>
+<p><strong>Noms de fichiers :</strong> les accents sont normalisés (identiques partout), les caractères interdits sous Windows (<code>: * ? " &lt; &gt; | /</code>) sont remplacés, les noms réservés (CON, NUL…) et les points ou espaces en fin de nom corrigés. La recherche ignore les accents et les majuscules (« pokemon » trouve « Pokémon »).</p>
+<p>Les jeux sans fiche (système sans <code>gamelist.xml</code>) sont aussi affichés, avec la mention « sans fiche » ; la case se désactive dans Paramètres › Affichage.</p>
+</section>
+
+<section id="affichage">
+<h2>Tris, filtres, vues et statistiques</h2>
+<h3>Tris et filtres</h3>
+<p>Le tri se choisit dans la barre du haut : nom (A→Z ou Z→A), note, année (récente ou ancienne d'abord), système, éditeur, genre ou nombre de joueurs. Les jeux dont l'information manque sont placés en fin de liste. Le bouton <strong>Filtres</strong> ouvre un panneau : éditeur, nombre de joueurs (« 4 joueurs ou plus » inclut les jeux jusqu'à 4 joueurs et plus), année de sortie (de… à…), note minimale et « sans jaquette seulement ». Ils se combinent avec le système, le genre, la recherche et les favoris. Le nombre de filtres actifs est indiqué sur le bouton ; « Réinitialiser les filtres » les efface.</p>
+<p>Les filtres, le tri, la vue et la taille des vignettes sont mémorisés dans le navigateur ; la recherche ne l'est pas.</p>
+<h3>Vues</h3>
+<ul>
+<li><strong>Grille</strong> : jaquettes, avec trois tailles de vignettes.</li>
+<li><strong>Liste</strong> : une ligne par jeu (miniature, titre, système, année et genres, note et nombre de joueurs).</li>
+<li><strong>Canapé</strong> : plein écran, grandes jaquettes, sans barre d'outils, pensé pour la manette. La fiche s'ouvre aussi en plein écran. Le navigateur peut refuser le plein écran ; le mode reste alors utilisable dans la fenêtre.</li>
+</ul>
+<h3>Statistiques</h3>
+<p>Le bouton <strong>Statistiques</strong> affiche le nombre de jeux et de systèmes, la part de jeux scrappés (avec jaquette ou description), les jeux sans jaquette, et le détail par système. Un clic sur un système l'affiche ; « Voir les jeux sans jaquette » applique le filtre correspondant.</p>
+</section>
+
+<section id="recalbox">
+<h2>Mode Recalbox</h2>
+<p>La ludothèque peut consulter la collection d'une Recalbox allumée sur le même réseau, et y lancer des jeux. Réglages dans <strong>Paramètres › Recalbox</strong> : adresse de la Recalbox (<code>recalbox.local</code> par défaut), bouton « Tester la connexion », puis « Passer en mode Recalbox ». Sur l'accueil, le bouton « 💾 Local / 📡 Recalbox » bascule d'une source à l'autre.</p>
+<ul>
+<li><strong>Uniquement la Recalbox</strong> : dans ce mode, seuls ses systèmes et ses jeux sont affichés. Rien du dossier <code>roms</code> local ni de la démo n'est repris ; la démo, le scrap et le mode édition sont indisponibles.</li>
+<li><strong>Jouer</strong> : chaque fiche propose « ▶ Jouer sur la Recalbox » (bouton X de la manette en vue canapé). Le jeu démarre sur l'écran de la Recalbox, et un bandeau indique le jeu en cours.</li>
+<li><strong>Lecture seule</strong> : la collection est lue par l'API de la Recalbox (jaquette, image, vidéo, description). Un bandeau invite à renseigner le partage réseau <code>\\RECALBOX\share</code> ; il disparaît une fois le partage renseigné et accessible. Le scrap et la modification des fiches par ce partage arriveront dans une prochaine version.</li>
+<li><strong>Recalbox éteinte</strong> : la page l'indique et propose de réessayer ou de revenir au mode classique.</li>
+</ul>
+<p>Ces fonctions ne sont disponibles que depuis cet ordinateur (accès local) : l'API de la Recalbox n'a pas de mot de passe.</p>
+<h3>Mode de démarrage</h3>
+<p><strong>Paramètres › Démarrage</strong> : classique (collection locale), Recalbox, ou plein écran (vue canapé avec la dernière source utilisée). Les modes classique et Recalbox s'appliquent au démarrage du serveur.</p>
+</section>
+
+<section id="systemes">
+<h2>Systèmes</h2>
+<p>La page <a href="systems.html">Systèmes</a> liste les systèmes du référentiel, avec recherche, tris (nom, année, fabricant, nombre de jeux) et filtres mémorisés (fabricant, type, année de… à…, « avec des jeux dans ma ludothèque », « hors Recalbox »). Un clic sur un système affiche sa fiche ; chaque valeur indique sa provenance.</p>
+<h3>Deux fichiers</h3>
+<ul>
+<li><code>app/systemlist.xml</code> : la référence, au format <code>systemlist.xml</code> de Recalbox. Elle contient les systèmes de Recalbox avec leurs UUID officiels, puis, en fin de fichier, les systèmes ajoutés par la ludothèque (PS3, PS4, Switch…) avec un UUID généré une fois pour toutes et sans émulateur déclaré. Le dossier des ROM d'un système porte le nom de son attribut <code>name</code>.</li>
+<li><code>app/systems-info.json</code> : le compagnon, indexé par UUID, pour ce qui n'a pas de place dans le format Recalbox : plateforme IGDB, alias de dossiers (par exemple <code>gc</code> pour <code>gamecube</code>), extensions supplémentaires, et les informations ScreenScraper (système parent, noms par région et par front-end, compagnie, dates de production, type de ROM, support, visuels disponibles).</li>
+</ul>
+<h3>Actualiser depuis ScreenScraper</h3>
+<p>Le bouton de la page (accès local uniquement) interroge ScreenScraper une fois pour tous les systèmes et, si la case est cochée, télécharge pour chacun le logo, la photo et le fanart (région Europe, puis France) dans <code>app/systems-media/</code>. Un visuel déjà présent et identique n'est pas retéléchargé. En ligne de commande : <code>app/scraper/scrap.sh --systems-refresh</code> (ajouter <code>--no-media</code> pour ignorer les visuels).</p>
+<p>Les données des systèmes Recalbox proviennent du projet Recalbox ; sa licence est reproduite dans <code>app/RECALBOX-LICENSE.md</code> (usage non commercial).</p>
+</section>
+
+<section id="edition">
+<h2>Mode édition</h2>
+<p>À activer dans <strong>Paramètres › Mode édition</strong> (accès local uniquement). Chaque fiche affiche alors trois boutons :</p>
+<ul>
+<li><strong>Modifier</strong> : titre, description, date, développeur, éditeur, genres, joueurs, région, langues, note (0 à 10) et favori. Le fichier, le CRC32 et le MD5 sont en lecture seule.</li>
+<li><strong>Médias</strong> : remplacer, supprimer ou ajouter images, vidéo, manuel et cartes ; choisir la jaquette de l'accueil. Les envois sont limités par type (images 30 Mo, manuel PDF 200 Mo, vidéo 1 Go).</li>
+<li><strong>Re-scrapper ce jeu</strong> : relance le scraper sur ce seul jeu (identifiants ScreenScraper / IGDB facultatifs).</li>
+</ul>
+<h3>Où vont les corrections ?</h3>
+<p>Dans le <code>gamelist.xml</code> du système (après une sauvegarde <code>gamelist-AAAA-MM-JJ-HH-MM.bak</code>, une fois par système et par session du serveur), et dans un fichier de corrections <code>app/scraper/cache/…/&lt;système&gt;.manual.json</code>. Les balises utilisées sont celles du format EmulationStation / Recalbox, dont <code>&lt;favorite&gt;true&lt;/favorite&gt;</code>.</p>
+<h3>Et si un autre outil réécrit le gamelist.xml ?</h3>
+<p>Les outils tiers peuvent ignorer ou supprimer certaines balises. La ludothèque détecte alors que le fichier a changé et affiche un bandeau « Réappliquer mes corrections » en haut de la page d'accueil ; un clic réécrit toutes vos corrections (avec sauvegarde).</p>
+<h3>Re-scrap et corrections</h3>
+<p>Un nouveau scrap (complet ou d'un seul jeu) conserve les champs corrigés à la main. La case « Écraser aussi mes corrections » du re-scrap d'un jeu les supprime et rétablit les valeurs des sources.</p>
+</section>
+
+<section id="commandes">
+<h2>Clavier et manette</h2>
+<table>
+<tr><th>Action</th><th>Clavier</th><th>Manette</th></tr>
+<tr><td>Se déplacer d'une vignette à l'autre</td><td>Flèches</td><td>Croix directionnelle ou stick gauche</td></tr>
+<tr><td>Ouvrir / valider</td><td>Entrée ou Espace</td><td>A</td></tr>
+<tr><td>Retour / fermer la fiche</td><td>Échap ou Retour arrière</td><td>B</td></tr>
+<tr><td>Rechercher</td><td>/</td><td>— (aller sur le champ, puis saisie au clavier)</td></tr>
+<tr><td>Dans une fiche : média suivant / précédent</td><td>← / → sur le carrousel</td><td>Gauche / droite</td></tr>
+<tr><td>Dans une fiche : lire / mettre en pause la vidéo</td><td>Entrée sur le carrousel</td><td>A sur le carrousel</td></tr>
+<tr><td>Dans une fiche : faire défiler le texte</td><td>↓ / ↑</td><td>Bas / haut</td></tr>
+<tr><td>Liste déroulante (système, genre, tri)</td><td>Entrée pour l'ouvrir</td><td>A pour l'ouvrir</td></tr>
+<tr><td>Mode canapé : système précédent / suivant</td><td>Page ↑ / Page ↓</td><td>LB / RB</td></tr>
+<tr><td>Mode canapé, dans une fiche : jeu précédent / suivant</td><td>Page ↑ / Page ↓</td><td>LB / RB</td></tr>
+<tr><td>Mode canapé : ajouter ou retirer des favoris</td><td>F</td><td>Y</td></tr>
+<tr><td>Mode canapé : quitter</td><td>Échap (hors fiche)</td><td>B (hors fiche)</td></tr>
+</table>
+<p>Une manette doit avoir été « réveillée » par un appui sur un bouton. Toutes les manettes reconnues comme « standard » par le navigateur fonctionnent (Xbox, PlayStation, 8BitDo, Switch Pro…). Le bouton B ramène aussi à la ludothèque depuis les pages d'aide.</p>
+</section>
+
+<section id="lancer">
+<h2>Lancer la ludothèque</h2>
+<pre><code>chmod +x app/start_web-server.sh    # une seule fois
+./app/start_web-server.sh</code></pre>
+<p>Sous Windows : double-clic sur <code>app\start_web-server.bat</code>. Le script vérifie le dossier, compte les systèmes qui ont un <code>gamelist.xml</code>, puis lance le serveur et ouvre le navigateur. Vous choisissez l'accès : cet ordinateur seulement (recommandé) ou tout le réseau local. Sans le script : <code>python3 app/server.py</code> (options <code>--port</code>, <code>--bind</code>, <code>--roms-dir</code>).</p>
+<p>Les favoris que vous ajoutez dans la page sont gardés dans le navigateur ; ils ne sont écrits dans le <code>gamelist.xml</code> qu'en <a href="#edition">mode édition</a>.</p>
+</section>
+
+<section id="noms-systemes">
+<h2>Noms des systèmes</h2>
+<p>Le nom affiché vient de <code>app/systemlist.xml</code> (attribut <code>fullname</code>). Voir la section <a href="#systemes">Systèmes</a>.</p>
+</section>
+
+<section id="faq">
+<h2>FAQ</h2>
+<details><summary>La page affiche « Aucun jeu trouvé »</summary>Posez vos ROM dans <code>roms/&lt;système&gt;/</code> ou lancez la démo. Aucun dossier de système ne contient de <code>gamelist.xml</code> à l'endroit lu par le serveur (<code>roms/</code> ou la racine). Vérifiez le message au démarrage du serveur.</details>
+<details><summary>Un système est « ignoré » en rouge</summary>Son <code>gamelist.xml</code> n'est pas un XML valide (souvent un « &amp; » non échappé). Corrigez-le ou refaites le scrap.</details>
+<details><summary>Les images ne s'affichent pas</summary>Vérifiez que la balise <code>image</code> pointe vers un fichier existant sous <code>./media/…</code> ; seuls les fichiers image et vidéo des dossiers de systèmes sont servis.</details>
+<details><summary>Que sont devenus les .json, l'enrichissement et l'admin ?</summary>Supprimés. <code>generate_json.py</code>, <code>enrich.py</code>, <code>admin.html</code>, <code>index.json</code>, <code>platforms.json</code>, <code>game_schema.json</code>, <code>screenscraper*.json</code> et le dossier <code>games/</code> ne servent plus ; les versions (.nup, .app, .ipa, .exe) et émulateurs ne sont plus gérés.</details>
+<details><summary>Puis-je modifier une fiche ?</summary>Oui, en modifiant le <code>gamelist.xml</code> avec un éditeur (ou un outil comme GameList Editor), puis en rechargeant la page.</details>
+</section>
+</div>
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

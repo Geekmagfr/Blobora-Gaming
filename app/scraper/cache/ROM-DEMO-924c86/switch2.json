@@ -1,0 +1,98 @@
+{
+ "Mario Kart World.nup": {
+  "meta": {
+   "path": "./Mario Kart World.nup",
+   "name": "Mario Kart World",
+   "desc": "Mario Kart World est un jeu de course de karts pour la Nintendo Switch 2, mettant en scène des personnages de la franchise Mario. Il introduit un concept de monde ouvert dans la série, permettant aux joueurs de rouler librement d’un circuit à l’autre plutôt que de les sélectionner dans un menu. Les courses peuvent accueillir jusqu’à 24 joueurs et intègrent de nouvelles mécaniques telles que le tout-terrain, les courses de bateaux, les glissades sur les rails et les figures sur les murs. Le jeu propose un mode d’élimination « Knockout Tour », dans lequel les pilotes s’affrontent sur des circuits reliés entre eux avec des éliminations périodiques aux points de contrôle, ainsi qu’un mode « Free Roam » permettant d’explorer librement le monde et de dénicher des objets à collectionner.",
+   "rating": "0.85",
+   "releasedate": "20250605T000000",
+   "developer": "Nintendo EPD Production Group No. 9",
+   "publisher": "Nintendo",
+   "genreid": "1537",
+   "genre": "Course",
+   "players": "1",
+   "hash": "8DCDF8B4",
+   "md5": "3961BAE0A38B86A99B7D0C39AC7FBE92",
+   "image": "./media/images/Mario Kart World/Mario Kart World A51D34BE8DCC2CE8877FC18911A03879.jpg",
+   "box": "./media/boxes/Mario Kart World/Mario Kart World B9702331A7361492F5D037BFA54275FD.jpg",
+   "thumbnail": "",
+   "video": "",
+   "manual": "",
+   "maps": "",
+   "id": "0",
+   "source": "IGDB"
+  },
+  "report": {
+   "systeme": "switch2",
+   "fichier": "Mario Kart World.nup",
+   "titre": "Mario Kart World",
+   "source_titre": "IGDB",
+   "source_description": "IGDB (traduit par DeepL)",
+   "sources": "IGDB"
+  }
+ },
+ "Star Fox.app": {
+  "meta": {
+   "path": "./Star Fox.app",
+   "name": "Star Fox",
+   "desc": "Star Fox est un jeu d'aventure bourré d'action inspiré de Star Fox 64, proposant des designs de personnages entièrement repensés, des décors revisités pour chaque niveau, ainsi que des cinématiques détaillées, des dialogues entièrement doublés et une bande-son orchestrale grandiose. Le jeu propose également des commandes de type « souris » avec les Joy-Con 2 et une toute nouvelle fonctionnalité GameChat qui vous permet de prendre les commandes aux côtés de vos personnages préférés de l'univers Star Fox.",
+   "rating": "0.82",
+   "releasedate": "20260625T000000",
+   "developer": "Velan Studios",
+   "publisher": "Nintendo",
+   "genreid": "256",
+   "genre": "Tir",
+   "players": "1",
+   "hash": "16420C33",
+   "md5": "8AB87702EF7647218BCAB7F7717B3403",
+   "image": "./media/images/Star Fox/Star Fox D1F19CE46530EF4041DA59550554A724.jpg",
+   "box": "./media/boxes/Star Fox/Star Fox 73BF0C238B8D6A7E141B87A916ADCFB0.jpg",
+   "thumbnail": "",
+   "video": "",
+   "manual": "",
+   "maps": "",
+   "id": "0",
+   "source": "IGDB"
+  },
+  "report": {
+   "systeme": "switch2",
+   "fichier": "Star Fox.app",
+   "titre": "Star Fox",
+   "source_titre": "IGDB",
+   "source_description": "IGDB (traduit par DeepL)",
+   "sources": "IGDB"
+  }
+ },
+ "Zelda - Ocarina of Time.exe": {
+  "meta": {
+   "path": "./Zelda - Ocarina of Time.exe",
+   "name": "The Legend of Zelda: Ocarina of Time",
+   "desc": "Le maléfique Ganondorf complote pour dérober la mythique Triforce du Royaume sacré et conquérir le monde. Link doit désormais devenir le héros du temps et sauver le royaume dans ce conte classique, entièrement repensé pour la console Nintendo Switch 2.",
+   "rating": "1.00",
+   "releasedate": "20261105T000000",
+   "developer": "Nintendo EPD Production Group No. 3",
+   "publisher": "Nintendo",
+   "genreid": "2816",
+   "genre": "Réflexion",
+   "players": "1",
+   "hash": "CADC4D53",
+   "md5": "744841D51E9D4B591C6AC03559852037",
+   "image": "./media/images/Zelda - Ocarina of Time/Zelda - Ocarina of Time EEE414374FAB84440143F635AC2E0830.jpg",
+   "box": "./media/boxes/Zelda - Ocarina of Time/Zelda - Ocarina of Time 741467AEF530B3228A1A3B616A8E3C86.jpg",
+   "thumbnail": "",
+   "video": "",
+   "manual": "",
+   "maps": "",
+   "id": "0",
+   "source": "IGDB"
+  },
+  "report": {
+   "systeme": "switch2",
+   "fichier": "Zelda - Ocarina of Time.exe",
+   "titre": "The Legend of Zelda: Ocarina of Time",
+   "source_titre": "IGDB",
+   "source_description": "IGDB (traduit par DeepL)",
+   "sources": "IGDB"
+  }
+ }
+}

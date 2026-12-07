@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrap – Ma ludothèque</title>
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--text:#1b1d29;--muted:#6b6f85;--accent:#2f5bea;--line:#e2e4ee;--chip:#e9ecf8;--ok:#15803d;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--surface:#1e212d;--text:#eceef6;--muted:#9a9eb5;--accent:#7b9bff;--line:#2d3142;--chip:#2a2e42;--ok:#4ade80;--bad:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;margin:0 auto 0 0}
+.btn{background:var(--chip);color:var(--text);border:0;border-radius:12px;padding:8px 14px;text-decoration:none;font:inherit;font-weight:600;cursor:pointer;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 22px 18px;margin-bottom:16px}
+h2{font-size:20px} h3{font-size:16px;margin:18px 0 6px}
+code{background:var(--chip);border-radius:6px;padding:1px 6px;font-size:.92em}
+a{color:var(--accent)}
+.muted{color:var(--muted);font-size:14px}
+.field{margin:14px 0}
+.field>label.t{display:block;font-weight:600}
+.opt{display:flex;gap:10px;align-items:flex-start;margin:6px 0;cursor:pointer}
+.opt input{width:20px;height:20px;margin-top:3px;flex:none}
+select,input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}
+.syslist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+.tag{font-size:12px;background:var(--chip);border-radius:999px;padding:1px 8px;margin-left:6px;color:var(--muted)}
+.ok{color:var(--ok)} .bad{color:var(--bad)}
+.alert{border-left:4px solid var(--bad);background:var(--chip);padding:8px 14px;border-radius:0 12px 12px 0;margin:10px 0}
+.alert.info{border-color:var(--accent)}
+progress{width:100%;height:16px;accent-color:var(--accent)}
+#log{font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;background:var(--chip);border-radius:10px;padding:10px;height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin-top:8px}
+ul.cfg{list-style:none;padding:0;margin:8px 0}
+details{margin:10px 0} summary{cursor:pointer;font-weight:600;padding:4px 0}
+.cf{display:grid;grid-template-columns:minmax(170px,1fr) 2fr auto;gap:6px 10px;align-items:center;margin:8px 0}
+.cf input[type=text],.cf input[type=password],.cf input[type=time],.um input[type=text],input[type=time]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:100%}
+.cf label.clr{font-size:13px;color:var(--muted);white-space:nowrap}
+table.t{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+table.t th,table.t td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+.um{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.um .f{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.quota{height:10px;background:var(--chip);border-radius:6px;overflow:hidden;margin:4px 0}.quota>i{display:block;height:100%;background:var(--accent)}
+@media(max-width:640px){.cf,.um{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-back="settings.html">
+<header><h1>🖼️ Scrap</h1><a class="btn" href="settings.html">⚙️ Paramètres</a><a class="btn" href="scraper-guide.html">Guide</a><a class="btn" href="../../index.html">← Ludothèque</a></header>
+<div class="wrap">
+
+<section>
+<h2>Récupérer les images et les infos</h2>
+<p>Le scrap cherche chaque jeu en ligne (ScreenScraper, puis IGDB, puis traduction en français) et enregistre jaquette, description, date, genre, vidéo, manuel… dans un <code>gamelist.xml</code> et un dossier <code>media/</code> à côté des jeux. La ludothèque les affiche ensuite automatiquement.</p>
+<div class="alert info">Le scrap <strong>écrit des fichiers</strong> dans le dossier choisi et consomme les quotas de vos comptes (ScreenScraper, IGDB, DeepL). Commencez par un ou deux systèmes. Un <code>gamelist.xml</code> existant est remplacé après une sauvegarde horodatée (<code>gamelist-AAAA-MM-JJ-HH-MM.bak</code>).</div>
+<div id="alerts"></div>
+<h3>Configuration détectée</h3>
+<ul class="cfg" id="cfg"><li class="muted">Chargement…</li></ul>
+<p class="muted">Chaque source est facultative : sans identifiants, l'étape correspondante est ignorée.</p>
+<details id="cfgedit"><summary>Modifier la configuration (<code>scraper.ini</code>)</summary>
+<div id="cfgfields"></div>
+<div class="row"><button class="btn primary" type="button" id="cfgsave">Enregistrer</button>
+<button class="btn" type="button" data-test="screenscraper">Tester ScreenScraper</button>
+<button class="btn" type="button" data-test="igdb">Tester IGDB</button>
+<button class="btn" type="button" data-test="deepl">Tester DeepL</button></div>
+<div id="cfgmsg" role="status"></div>
+<p class="muted">Les clés enregistrées ne sont jamais réaffichées : laissez un champ vide pour le conserver, ou cochez « effacer ». Les tests utilisent la configuration <strong>enregistrée</strong> (enregistrez d'abord). Les commentaires du fichier sont conservés et l'ancienne version est sauvegardée dans <code>scraper.ini.bak</code>.</p>
+</details>
+</section>
+
+<section id="form" hidden>
+<h2>Options</h2>
+<div class="field"><label class="t">Dossier à traiter</label><div id="targets"></div><div class="muted" id="roms-help"></div></div>
+<div class="field"><label class="t">Systèmes</label>
+  <div class="row"><button class="btn" type="button" id="all">Tout cocher</button><button class="btn" type="button" id="none">Tout décocher</button></div>
+  <div class="syslist" id="systems"></div>
+  <div class="muted" id="systems-help"></div></div>
+<div class="field"><label class="t" for="translator">Traduction</label><select id="translator"></select><div class="muted" id="translator-help"></div></div>
+<div class="field"><label class="t" for="hash">Taille maximale du calcul d'empreintes (Mo)</label><input type="number" id="hash" min="-1" step="1"><div class="muted" id="hash-help"></div></div>
+<div class="field">
+  <label class="opt"><input type="checkbox" id="replace" checked><span>Remplacer le <code>gamelist.xml</code> existant (avec sauvegarde horodatée)<br><span class="muted" id="keep-help"></span></span></label>
+  <label class="opt"><input type="checkbox" id="newonly"><span>Nouveaux jeux seulement (incrémental)<br><span class="muted">Ne traite que les systèmes qui ont de nouveaux fichiers depuis le dernier passage : aucun appel, aucune réécriture pour les autres.</span></span></label>
+  <label class="opt"><input type="checkbox" id="refresh"><span>Ignorer le cache et tout réinterroger<br><span class="muted" id="refresh-help"></span></span></label>
+</div>
+<div class="row"><button class="btn" type="button" id="estimate">Estimer avant de lancer</button><button class="btn primary" type="button" id="start">Lancer le scrap</button><button class="btn" type="button" id="stop" disabled>Arrêter</button></div>
+<div id="est" aria-live="polite"></div>
+<div class="muted" id="nowrite" hidden>Le serveur est ouvert au réseau : le scrap est désactivé par sécurité. Relancez-le en accès local.</div>
+</section>
+
+<section id="runbox" hidden>
+<h2>Progression</h2>
+<progress id="bar" max="100" value="0"></progress>
+<div id="ptext" role="status">En attente…</div>
+<div id="log" aria-live="off"></div>
+<div id="result"></div>
+</section>
+
+<section id="unmatchedbox">
+<h2>Jeux non reconnus</h2>
+<p>Jeux pour lesquels ni ScreenScraper ni IGDB n'ont trouvé de correspondance (d'après le dernier scrap du dossier choisi). Saisissez l'identifiant du jeu sur l'une des deux bases : il sera utilisé à la place de la recherche automatique.</p>
+<p class="muted">ScreenScraper : le nombre après <code>gameid=</code> dans l'adresse de la fiche du jeu sur screenscraper.fr. IGDB : l'identifiant numérique du jeu (voir la fiche du jeu sur igdb.com). Un nom de fichier plus propre (sans tags exotiques) aide aussi la recherche automatique.</p>
+<div class="row"><button class="btn" type="button" id="umrefresh">Actualiser la liste</button><button class="btn primary" type="button" id="umapply" disabled>Re-scrapper avec ces identifiants</button></div>
+<div id="umlist"></div>
+</section>
+
+<section id="schedulebox">
+<h2>Scrap programmé</h2>
+<p>Lance automatiquement un scrap <strong>incrémental</strong> (nouveaux jeux seulement) du dossier <code>roms</code>, à l'heure choisie.</p>
+<label class="opt"><input type="checkbox" id="sch-on"><span>Activer la programmation</span></label>
+<div class="row">
+  <select id="sch-freq" aria-label="Fréquence"><option value="daily">Tous les jours</option><option value="weekly">Toutes les semaines</option></select>
+  <select id="sch-day" aria-label="Jour"><option value="0">le lundi</option><option value="1">le mardi</option><option value="2">le mercredi</option><option value="3">le jeudi</option><option value="4">le vendredi</option><option value="5">le samedi</option><option value="6">le dimanche</option></select>
+  <span>à</span><input type="time" id="sch-time" value="03:00" aria-label="Heure" style="width:auto">
+  <button class="btn primary" type="button" id="sch-save">Enregistrer</button>
+</div>
+<div id="sch-msg" role="status"></div>
+<p class="muted">Elle ne fonctionne que tant que le serveur de la ludothèque tourne ; un passage manqué est rattrapé au prochain démarrage. Pour une planification indépendante du serveur, voir le <a href="scraper-guide.html#planifier">guide du scraper</a>.</p>
+</section>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t, p, ...k) => { const n = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (a === "text") n.textContent = v; else n.setAttribute(a, v); } n.append(...k.filter(x => x != null)); return n; };
+let opt = null, next = 0, timer = null, runTarget = "";
+
+function renderCfg() {
+  const c = opt.config || {};
+  const row = (ok, t) => el("li", {}, el("span", { class: ok ? "ok" : "bad", text: ok ? "✓ " : "✗ " }), t);
+  $("#cfg").replaceChildren(
+    row(c.ini_found, "Fichier de réglages " + (c.ini_file || "scraper.ini") + (c.ini_found ? " trouvé" : " introuvable")),
+    row(c.screenscraper, "ScreenScraper (identifiants développeur)"),
+    row(c.screenscraper_user, "ScreenScraper (compte utilisateur, quotas plus élevés)"),
+    row(c.igdb, "IGDB (indispensable pour les consoles récentes)"),
+    row(c.deepl, "DeepL (traduction) — sinon Argos hors ligne s'il est installé"));
+}
+const post = (url, body) => fetch(url, { method: "POST", headers: { "X-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(r => r.json());
+const fmtDur = sec => sec < 90 ? sec + " s" : sec < 5400 ? Math.round(sec / 60) + " min" : (sec / 3600).toFixed(1).replace(".", ",") + " h";
+
+const helpOf = dest => ((opt.options || []).find(o => o.dest === dest) || {}).help || "";
+const optOf = dest => (opt.options || []).find(o => o.dest === dest) || {};
+const curTarget = () => (document.querySelector("input[name=target]:checked") || {}).value;
+
+async function load() {
+  try { opt = await fetch("/api/scrap/options").then(r => r.json()); }
+  catch (e) { $("#cfg").textContent = "Serveur injoignable : lancez la page via start_web-server."; return; }
+  const al = $("#alerts"); al.textContent = "";
+  if (opt.remote) al.append(el("div", { class: "alert" }, "Mode Recalbox actif : le scrap porte sur votre collection locale et n'est pas disponible dans ce mode. Repassez en mode classique (Paramètres › Recalbox) pour l'utiliser."));
+  if (opt.error) al.append(el("div", { class: "alert", text: "Le scraper ne répond pas : " + opt.error }));
+  if (!opt.deps) {
+    const win = navigator.platform.toLowerCase().includes("win");
+    al.append(el("div", { class: "alert" }, "Le module Python « requests » est absent. Installez-le puis relancez le serveur : ", el("code", { text: (win ? "py -m pip install requests" : "python3 -m pip install requests") })));
+  }
+  renderCfg();
+  loadCfgForm();
+  if (!opt.ok && !opt.options) return;
+  buildForm();
+  initExtras();
+  if (opt.running) { $("#runbox").hidden = false; setRunning(true); next = 0; $("#log").textContent = ""; poll(); }
+}
+
+function buildForm() {
+  $("#form").hidden = false;
+  // dossier cible
+  const tg = $("#targets"); tg.replaceChildren();
+  const first = (opt.demo && opt.targets.find(t => t.id === "demo" && t.exists)) || opt.targets.find(t => t.id === "roms" && t.exists) || opt.targets.find(t => t.exists);
+  for (const t of opt.targets) {
+    const label = t.id === "demo" ? "Ludothèque de démo (" + t.folder + ")" : "Mes jeux (" + t.folder + ")";
+    const r = el("input", { type: "radio", name: "target", value: t.id });
+    if (!t.exists) r.disabled = true;
+    if (first && first.id === t.id) r.checked = true;
+    r.addEventListener("change", fillSystems);
+    tg.append(el("label", { class: "opt" }, r, el("span", {}, label, t.exists ? "" : (t.id === "demo" ? " — lancez d'abord la démo (Paramètres › Démo)" : " — dossier introuvable"))));
+  }
+  $("#roms-help").textContent = "";
+  // traduction
+  const tr = $("#translator"); tr.replaceChildren();
+  for (const ch of (optOf("translator").choices || ["auto", "deepl", "argos", "aucune"])) tr.append(el("option", { value: ch, text: ch }));
+  tr.value = (opt.config && opt.config.translator) || optOf("translator").default || "auto";
+  $("#translator-help").textContent = helpOf("translator");
+  $("#hash").value = optOf("hash_max_mb").default ?? 512;
+  $("#hash-help").textContent = helpOf("hash_max_mb");
+  $("#keep-help").textContent = "Désactivé : l'ancien fichier est conservé et le résultat va dans new.gamelist.xml.";
+  $("#refresh-help").textContent = helpOf("refresh");
+  $("#systems-help").textContent = helpOf("systems");
+  $("#nowrite").hidden = opt.can_write;
+  fillSystems();
+  updateButtons();
+}
+
+function fillSystems() {
+  const t = opt.targets.find(x => x.id === curTarget());
+  const box = $("#systems"); box.replaceChildren();
+  if (!t || !t.systems.length) { box.append(el("div", { class: "muted", text: "Aucun jeu trouvé dans ce dossier." })); updateButtons(); return; }
+  for (const s of t.systems) {
+    const cb = el("input", { type: "checkbox", value: s.id });
+    cb.addEventListener("change", updateButtons);
+    box.append(el("label", { class: "opt" }, cb, el("span", {}, s.name + " (" + s.id + ") — " + s.games + " jeu" + (s.games > 1 ? "x" : ""), s.scraped ? el("span", { class: "tag", text: "déjà scrappé" }) : null)));
+  }
+  updateButtons();
+}
+
+const checked = () => [...document.querySelectorAll("#systems input:checked")].map(i => i.value);
+function updateButtons() {
+  const running = !!(timer || (opt && opt.running && !$("#start").dataset.idle));
+  $("#start").disabled = running || !opt.can_write || !opt.deps || !checked().length || !!opt.remote;
+}
+$("#all").onclick = () => { document.querySelectorAll("#systems input").forEach(i => i.checked = true); updateButtons(); };
+$("#none").onclick = () => { document.querySelectorAll("#systems input").forEach(i => i.checked = false); updateButtons(); };
+
+function setRunning(on) {
+  $("#stop").disabled = !on;
+  for (const e of document.querySelectorAll("#umlist input, #umrefresh, #umapply, #estimate, #schedulebox input, #schedulebox select, #sch-save")) e.disabled = on;
+  if (!on && opt) { $("#umapply").disabled = !document.querySelector("#umlist input"); applyScheduleLock(); }
+  for (const e of document.querySelectorAll("#form input, #form select, #all, #none")) e.disabled = on ? true : (e.name === "target" && opt.targets.find(t => t.id === e.value && !t.exists) ? true : false);
+  $("#start").disabled = on || !opt.can_write || !opt.deps || (!on && !checked().length);
+}
+
+function scrapParams() {
+  const hash = parseInt($("#hash").value, 10);
+  return { target: curTarget(), systems: checked(), translator: $("#translator").value,
+    hash_max_mb: Number.isNaN(hash) ? 512 : hash, refresh: $("#refresh").checked, new_only: $("#newonly").checked,
+    keep_existing: !$("#replace").checked };
+}
+$("#refresh").addEventListener("change", e => { if (e.target.checked) $("#newonly").checked = false; });
+$("#newonly").addEventListener("change", e => { if (e.target.checked) $("#refresh").checked = false; });
+
+$("#estimate").onclick = async () => {
+  const box = $("#est"); box.replaceChildren(el("div", { class: "muted", text: "Estimation en cours…" }));
+  let d;
+  try { d = await post("/api/scrap/estimate", scrapParams()); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  if (!d.ok) { box.replaceChildren(el("div", { class: "alert", text: "Estimation impossible : " + (d.error || "erreur") })); return; }
+  const out = [];
+  const tbl = el("table", { class: "t" }, el("tr", {}, ...["Système", "Jeux", "À interroger", "Déjà en cache"].map(h => el("th", { text: h }))));
+  for (const r of d.systems) tbl.append(el("tr", {}, el("td", { text: r.name }), el("td", { text: r.games }), el("td", { text: r.skipped ? "rien de nouveau" : r.to_scrape }), el("td", { text: r.cached })));
+  out.push(tbl);
+  if (!d.to_scrape) out.push(el("p", { text: "Rien à interroger : tous les jeux sont déjà en cache (les gamelist sont simplement régénérés)." }));
+  else {
+    const ss = d.screenscraper, ig = d.igdb;
+    out.push(el("p", {}, el("strong", { text: d.to_scrape + " jeu" + (d.to_scrape > 1 ? "x" : "") + " à interroger" }),
+      " · durée estimée : " + fmtDur(d.seconds_min) + (d.seconds_max > d.seconds_min ? " à " + fmtDur(d.seconds_max) : "")));
+    out.push(el("p", { text: "Appels ScreenScraper : " + (ss.enabled ? ss.calls_min + " à " + ss.calls_max : "aucun (étape désactivée)") +
+      " · appels IGDB : " + (ig.enabled ? "jusqu'à " + ig.calls_max : "aucun (étape désactivée)") }));
+  }
+  const q = d.screenscraper.quota;
+  if (q && q.max) {
+    const left = q.max - (q.used || 0), pct = Math.min(100, Math.round(100 * (q.used || 0) / q.max));
+    const bar = el("div", { class: "quota" }, el("i", { style: "width:" + pct + "%" }));
+    out.push(el("div", {}, "Quota ScreenScraper du jour : " + (q.used || 0) + " / " + q.max + " requêtes utilisées (" + left + " restantes)", bar));
+    if (d.screenscraper.calls_max > left) out.push(el("div", { class: "alert", text: "Au pire, le quota du jour peut ne pas suffire : le script s'arrêtera proprement et pourra être relancé demain (le cache est conservé)." }));
+  } else if (d.screenscraper.enabled) out.push(el("p", { class: "muted", text: "Quota ScreenScraper indisponible (compte utilisateur absent ou service injoignable)." }));
+  out.push(el("p", { class: "muted", text: "Estimation indicative : le maximum correspond au cas où chaque jeu demande une recherche supplémentaire ; les téléchargements d'images et la traduction ne sont pas comptés." }));
+  box.replaceChildren(...out);
+};
+
+$("#start").onclick = async () => {
+  const target = curTarget();
+  if (target === "roms" && !confirm("Le scrap va écrire des fichiers (gamelist.xml, media/) dans votre dossier de jeux. Continuer ?")) return;
+  const body = scrapParams();
+  $("#result").textContent = ""; $("#log").textContent = ""; $("#bar").value = 0; $("#ptext").textContent = "Démarrage…";
+  $("#runbox").hidden = false;
+  try {
+    const d = await fetch("/api/scrap/start", { method: "POST", headers: { "X-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+    if (!d.ok) throw new Error(d.error || "Échec");
+  } catch (e) { $("#ptext").textContent = ""; $("#result").replaceChildren(el("div", { class: "alert", text: "Impossible de lancer : " + e.message })); return; }
+  runTarget = target; next = 0; setRunning(true); poll();
+};
+$("#stop").onclick = async () => {
+  $("#stop").disabled = true; $("#ptext").textContent = "Arrêt en cours (le cache est conservé)…";
+  try { await fetch("/api/scrap/stop", { method: "POST", headers: { "X-Admin": "1" } }); } catch (e) {}
+};
+
+async function poll() {
+  let st;
+  try { st = await fetch("/api/scrap/status?since=" + next).then(r => r.json()); }
+  catch (e) { timer = setTimeout(poll, 1500); return; }
+  if (st.lines.length) {
+    const log = $("#log"); log.textContent += st.lines.join("\n") + "\n";
+    const all = log.textContent.split("\n"); if (all.length > 500) log.textContent = all.slice(-400).join("\n");
+    log.scrollTop = log.scrollHeight;
+  }
+  next = st.next;
+  const p = st.progress;
+  $("#bar").value = Math.round(p.fraction * 100);
+  if (st.running) {
+    $("#ptext").textContent = (p.system ? "Système " + p.system + (p.n ? " — jeu " + p.i + " / " + p.n : "") + " · " : "") + p.systems_done + " / " + p.systems_total + " système(s) terminé(s) · " + Math.round(p.fraction * 100) + " %";
+    timer = setTimeout(poll, 700);
+    return;
+  }
+  timer = null; setRunning(false); loadUnmatched();
+  if (!st.started) { $("#runbox").hidden = true; return; }
+  $("#ptext").textContent = "";
+  const res = $("#result"); res.replaceChildren();
+  if (st.exit_code === 0) {
+    $("#bar").value = 100;
+    res.append(el("div", { class: "alert info" }, "✅ Scrap terminé. ", el("a", { href: "../../index.html", text: "Voir la ludothèque" }),
+      (runTarget === "demo" && !opt.demo) ? " (pensez à activer la démo pour parcourir ROM-DEMO)" : ""));
+    opt.targets = (await fetch("/api/scrap/options").then(r => r.json()).catch(() => opt)).targets || opt.targets;
+    fillSystems();
+  } else if (st.stopped) {
+    res.append(el("div", { class: "alert info", text: "⏹️ Scrap arrêté. Le cache est conservé : relancez pour reprendre là où il s'est arrêté." }));
+  } else {
+    res.append(el("div", { class: "alert", text: "❌ Le scrap s'est terminé avec une erreur (code " + st.exit_code + "). Voir le journal ci-dessus." }));
+  }
+}
+
+// ---------- configuration (scraper.ini) ----------
+const CFG_FIELDS = [
+  ["screenscraper.devid", "ScreenScraper : identifiant développeur"], ["screenscraper.devpassword", "ScreenScraper : mot de passe développeur"],
+  ["screenscraper.user", "ScreenScraper : compte utilisateur"], ["screenscraper.password", "ScreenScraper : mot de passe du compte"],
+  ["igdb.client_id", "IGDB : Client ID"], ["igdb.client_secret", "IGDB : Client Secret"],
+  ["traduction.mode", "Traduction : moteur par défaut"], ["traduction.deepl_key", "DeepL : clé API"],
+  ["general.roms", "Dossier des roms (facultatif)"]];
+let cfgState = null;
+async function loadCfgForm() {
+  let d; try { d = await fetch("/api/scrap/config").then(r => r.json()); } catch (e) { return; }
+  if (!d.ok) return;
+  cfgState = d;
+  if (d.damaged) { $("#cfgmsg").className = "bad"; $("#cfgmsg").textContent = "scraper.ini est illisible (lignes orphelines). Ressaisissez vos identifiants ci-dessous puis enregistrez : le fichier sera réparé."; $("#cfgedit").open = true; }
+  const box = $("#cfgfields"); box.replaceChildren();
+  for (const [id, label] of CFG_FIELDS) {
+    const f = d.fields.find(x => x.id === id); if (!f) continue;
+    let input;
+    if (id === "traduction.mode") {
+      input = el("select", { "data-k": id, "aria-label": label });
+      for (const m of ["auto", "deepl", "argos", "aucune"]) input.append(el("option", { value: m, text: m }));
+      input.value = f.value || "auto";
+    } else if (f.secret) {
+      input = el("input", { type: "password", autocomplete: "off", "data-k": id, "aria-label": label, placeholder: f.set ? "défini — laisser vide pour conserver" : "non défini" });
+    } else input = el("input", { type: "text", autocomplete: "off", "data-k": id, "aria-label": label, value: f.value || "" });
+    input.disabled = !d.can_write;
+    const extra = el("span");
+    if (f.secret && f.set) extra.append(el("label", { class: "clr" }, el("input", { type: "checkbox", "data-clear": id }), " effacer"));
+    if (f.env) extra.append(el("span", { class: "tag", text: "variable d'environnement prioritaire" }));
+    box.append(el("div", { class: "cf" }, el("label", { text: label }), input, extra));
+  }
+}
+$("#cfgsave").onclick = async () => {
+  const set = {}, clear = [];
+  for (const i of document.querySelectorAll("#cfgfields [data-k]")) {
+    const secret = (cfgState.fields.find(f => f.id === i.dataset.k) || {}).secret;
+    if (secret ? i.value !== "" : true) set[i.dataset.k] = i.value;
+  }
+  for (const c of document.querySelectorAll("#cfgfields [data-clear]:checked")) clear.push(c.dataset.clear);
+  const msg = $("#cfgmsg");
+  let d; try { d = await post("/api/scrap/config", { set, clear }); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  msg.className = d.ok ? "ok" : "bad";
+  msg.textContent = d.ok ? (d.changed ? "✓ Configuration enregistrée (sauvegarde : scraper.ini.bak)." : "Aucun changement.") : "✗ " + d.error;
+  if (d.ok) {
+    const o = await fetch("/api/scrap/options").then(r => r.json()).catch(() => null);
+    if (o) { opt.config = o.config; renderCfg(); }
+    loadCfgForm();
+  }
+};
+for (const b of document.querySelectorAll("[data-test]")) b.onclick = async () => {
+  const msg = $("#cfgmsg"); msg.className = "muted"; msg.textContent = "Test en cours…";
+  let d; try { d = await post("/api/scrap/test", { service: b.dataset.test }); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  if (!d.ok) { msg.className = "bad"; msg.textContent = "✗ " + d.error; return; }
+  const r = d.result;
+  if (r.error) { msg.className = "bad"; msg.textContent = "✗ " + r.error; return; }
+  let t = (r.ok ? "✓ " : "✗ ") + r.message;
+  if (r.quota && r.quota.max) t += " Quota du jour : " + (r.quota.used || 0) + " / " + r.quota.max + " requêtes.";
+  if (r.usage && r.usage.max) t += " Utilisation : " + r.usage.used + " / " + r.usage.max + " caractères.";
+  msg.className = r.ok ? "ok" : "bad"; msg.textContent = t;
+};
+
+// ---------- jeux non reconnus ----------
+async function loadUnmatched() {
+  const box = $("#umlist"), t = curTarget();
+  box.replaceChildren(); $("#umapply").disabled = true;
+  if (!t) { box.append(el("p", { class: "muted", text: "Choisissez un dossier ci-dessus." })); return; }
+  let d; try { d = await fetch("/api/scrap/unmatched?target=" + encodeURIComponent(t)).then(r => r.json()); } catch (e) { return; }
+  if (!d.ok) { box.append(el("p", { class: "bad", text: d.error || "Liste indisponible." })); return; }
+  if (!d.unmatched.length) { box.append(el("p", { class: "muted", text: "Aucun jeu non reconnu (ou aucun scrap n'a encore été fait sur ce dossier)." })); return; }
+  box.append(el("p", { class: "muted", text: d.unmatched.length + " jeu" + (d.unmatched.length > 1 ? "x" : "") + " sans correspondance." }));
+  for (const u of d.unmatched.slice(0, 300)) {
+    const a = el("input", { type: "text", inputmode: "numeric", pattern: "[0-9]*", maxlength: 10, placeholder: "ID ScreenScraper", "aria-label": "ID ScreenScraper pour " + u.file });
+    const b = el("input", { type: "text", inputmode: "numeric", pattern: "[0-9]*", maxlength: 10, placeholder: "ID IGDB", "aria-label": "ID IGDB pour " + u.file });
+    a.dataset.system = b.dataset.system = u.system; a.dataset.file = b.dataset.file = u.file; a.dataset.kind = "screenscraper"; b.dataset.kind = "igdb";
+    box.append(el("div", { class: "um" }, el("div", {}, el("strong", { text: u.title || u.file })), a, b, el("div", { class: "f", text: u.name + " — " + u.file })));
+  }
+  $("#umapply").disabled = false;
+}
+$("#umrefresh").onclick = loadUnmatched;
+$("#umapply").onclick = async () => {
+  const map = new Map();
+  for (const i of document.querySelectorAll("#umlist input")) {
+    const v = i.value.trim(); if (!v) continue;
+    if (!/^\d{1,10}$/.test(v)) { alert("Un identifiant est un nombre (chiffres seulement)."); i.focus(); return; }
+    const k = i.dataset.system + "\u0000" + i.dataset.file;
+    if (!map.has(k)) map.set(k, { system: i.dataset.system, file: i.dataset.file });
+    map.get(k)[i.dataset.kind] = v;
+  }
+  if (!map.size) { alert("Saisissez au moins un identifiant."); return; }
+  const target = curTarget();
+  if (target === "roms" && !confirm("Les gamelist.xml des systèmes concernés seront réécrits (avec sauvegarde). Continuer ?")) return;
+  $("#result").textContent = ""; $("#log").textContent = ""; $("#bar").value = 0; $("#ptext").textContent = "Démarrage…"; $("#runbox").hidden = false;
+  let d; try { d = await post("/api/scrap/override", { target, items: [...map.values()], translator: $("#translator").value }); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  if (!d.ok) { $("#ptext").textContent = ""; $("#result").replaceChildren(el("div", { class: "alert", text: "Impossible de lancer : " + d.error })); return; }
+  runTarget = target; next = 0; setRunning(true); poll();
+};
+
+// ---------- scrap programmé ----------
+const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+function applyScheduleLock() {
+  const roms = opt.targets.find(t => t.id === "roms");
+  const ok = opt.can_write && roms && roms.exists;
+  for (const e of document.querySelectorAll("#schedulebox input, #schedulebox select, #sch-save")) e.disabled = !ok;
+  $("#sch-day").disabled = !ok || $("#sch-freq").value !== "weekly";
+  if (!ok) $("#sch-msg").textContent = !opt.can_write ? "Serveur ouvert au réseau : programmation indisponible." : "Dossier roms introuvable : la programmation ne concerne que lui.";
+}
+function renderSchedule() {
+  const s = opt.schedule || {};
+  $("#sch-on").checked = !!s.enabled; $("#sch-freq").value = s.frequency || "daily";
+  $("#sch-day").value = String(s.weekday || 0); $("#sch-time").value = s.time || "03:00";
+  const last = s.last_run ? "Dernier passage : " + s.last_run.replace("T", " ").slice(0, 16) + (s.last_exit === 0 ? " (réussi)" : s.last_exit ? " (erreur " + s.last_exit + ")" : "") + "." : "Aucun passage pour l'instant.";
+  $("#sch-msg").className = "muted"; $("#sch-msg").textContent = last;
+  applyScheduleLock();
+}
+$("#sch-freq").addEventListener("change", applyScheduleLock);
+$("#sch-save").onclick = async () => {
+  const body = { enabled: $("#sch-on").checked, frequency: $("#sch-freq").value, weekday: parseInt($("#sch-day").value, 10), time: $("#sch-time").value };
+  let d; try { d = await post("/api/scrap/schedule", body); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  const m = $("#sch-msg");
+  if (!d.ok) { m.className = "bad"; m.textContent = "✗ " + d.error; return; }
+  opt.schedule = d.schedule; renderSchedule();
+  m.className = "ok"; m.textContent = "✓ " + (d.schedule.enabled ? "Programmation enregistrée : " + (d.schedule.frequency === "weekly" ? "chaque " + DAYS[d.schedule.weekday] : "chaque jour") + " à " + d.schedule.time + "." : "Programmation désactivée.");
+};
+function initExtras() { renderSchedule(); loadUnmatched(); }
+document.addEventListener("change", e => { if (e.target.name === "target") loadUnmatched(); });
+load();
+</script>
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

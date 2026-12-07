@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide du scraper – Ma ludothèque</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #ffffff; --text: #1d1f24; --muted: #5d6470;
+    --border: #e2e0d8; --accent: #c2410c; --accent-soft: #fdeee4;
+    --code-bg: #1f2329; --code-text: #e6e6e6; --ok: #15803d; --warn: #b45309;
+    --warn-soft: #fef6e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --surface: #1d2026; --text: #e8e8e6; --muted: #a0a6b0;
+      --border: #2e323a; --accent: #fb923c; --accent-soft: #2c2018;
+      --code-bg: #0f1115; --code-text: #e6e6e6; --ok: #4ade80; --warn: #fbbf24;
+      --warn-soft: #2a2416;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 48px 16px 36px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { padding: 0; }
+  .kicker { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 8px 0 12px; }
+  header p { color: var(--muted); margin: 0; max-width: 640px; }
+  nav { margin: 28px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav a {
+    font-size: 14px; text-decoration: none; color: var(--text);
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px;
+  }
+  nav a:hover { border-color: var(--accent); color: var(--accent); }
+  main { padding: 24px 0 64px; }
+  section { margin-top: 40px; }
+  h2 { font-size: 24px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2 .num {
+    flex: none; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: 15px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  h3 { font-size: 18px; margin: 24px 0 8px; }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); }
+  code {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em;
+    background: var(--accent-soft); padding: 1px 6px; border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-text); padding: 16px 18px;
+    border-radius: 10px; overflow-x: auto; font-size: 14px; line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  pre .c { color: #8b949e; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 22px; margin: 16px 0;
+  }
+  .steps { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 16px 0; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .step b { display: block; color: var(--accent); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  .step h4 { margin: 4px 0 6px; font-size: 17px; }
+  .step p { margin: 0; font-size: 15px; color: var(--muted); }
+  .note {
+    border-left: 4px solid var(--warn); background: var(--warn-soft);
+    padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0;
+  }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--surface); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  ol li, ul li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); padding: 24px 16px; text-align: center; }
+</style>
+</head>
+<body data-back="help.html">
+
+<header>
+  <div class="wrap">
+    <div class="kicker"><a href="help.html" style="color:inherit">← Aide</a> · <a href="scrap.html" style="color:inherit">Page Scrap</a> · <a href="../../index.html" style="color:inherit">Ludothèque</a></div>
+    <h1>scraper.py</h1>
+    <p>Génère des fichiers <code>gamelist.xml</code> au format Recalbox, en privilégiant le français, y compris pour les consoles récentes comme la Switch 2. Fonctionne sous Windows, macOS et Linux, depuis la page <a href="scrap.html">Paramètres › Scrap</a> ou en ligne de commande.</p>
+    <nav>
+      <a href="#principe">Principe</a>
+      <a href="#python">Installer Python</a>
+      <a href="#installation">Installation</a>
+      <a href="#config">Configuration</a>
+      <a href="#utilisation">Utilisation</a>
+      <a href="#sorties">Fichiers produits</a>
+      <a href="#limites">À savoir</a>
+      <a href="#depannage">Dépannage</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="principe">
+  <h2><span class="num">1</span>Principe</h2>
+  <p>Le script parcourt chaque dossier système de le dossier des roms (<code>roms/</code> ou <code>ROM-DEMO/</code> de la ludothèque, ou celui de votre choix) et récupère les informations de chaque jeu en trois étapes, par ordre de priorité :</p>
+  <div class="steps">
+    <div class="step"><b>Étape 1</b><h4>ScreenScraper.fr</h4><p>Titre, synopsis et genre en français, médias : capture, boîte, logo, vidéo, manuel.</p></div>
+    <div class="step"><b>Étape 2</b><h4>IGDB</h4><p>Complète ce qui manque : date, développeur, éditeur, genre, joueurs, note, jaquette, capture, titre français.</p></div>
+    <div class="step"><b>Étape 3</b><h4>Traduction</h4><p>Traduit en français les descriptions restées en anglais, avec DeepL ou Argos Translate.</p></div>
+  </div>
+  <p>Le fichier produit respecte le format de Skraper : bloc <code>&lt;provider&gt;</code>, entrées <code>&lt;game&gt;</code> avec toutes les balises (même vides), puis entrées <code>&lt;folder&gt;</code> pour les sous-dossiers.</p>
+</section>
+
+<section id="python">
+  <h2><span class="num">2</span>Installer Python</h2>
+  <p>Python 3.9 ou plus est requis. Vérifiez d'abord s'il est déjà là : <code>python3 --version</code> (macOS, Linux) ou <code>py --version</code> (Windows).</p>
+  <h3>Windows</h3>
+  <pre><code><span class="c"># Avec winget (PowerShell ou Git Bash)</span>
+winget install -e --id Python.Python.3.13</code></pre>
+  <p>Fermez puis rouvrez le terminal pour recharger le PATH. Sans winget : l'installeur de <code>python.org</code> (cochez « Add python.exe to PATH »).</p>
+  <h3>macOS</h3>
+  <pre><code><span class="c"># Avec Homebrew</span>
+brew install python
+
+<span class="c"># ou l'installeur officiel : https://www.python.org/downloads/</span></code></pre>
+  <h3>Linux</h3>
+  <pre><code><span class="c"># Debian, Ubuntu</span>
+sudo apt install python3 python3-pip
+
+<span class="c"># Fedora</span>
+sudo dnf install python3 python3-pip</code></pre>
+</section>
+
+<section id="installation">
+  <h2><span class="num">3</span>Installation du scraper</h2>
+  <p>Le scraper est déjà dans la ludothèque : <code>app/scraper/scraper.py</code> et son fichier de réglages <code>app/scraper/scraper.ini</code>. Il reste à installer la dépendance :</p>
+  <pre><code><span class="c"># Windows</span>
+py -m pip install requests
+
+<span class="c"># macOS, Linux</span>
+python3 -m pip install requests</code></pre>
+  <p class="muted">Si macOS ou Linux répond « externally-managed-environment », ajoutez <code>--user --break-system-packages</code>, ou utilisez un environnement virtuel (<code>python3 -m venv .venv</code>).</p>
+  <p>Optionnel, pour la traduction hors ligne :</p>
+  <pre><code>python3 -m pip install argostranslate</code></pre>
+</section>
+
+<section id="config">
+  <h2><span class="num">4</span>Configuration</h2>
+  <p>Toutes les clés se renseignent dans <code>app/scraper/scraper.ini</code> (la page Scrap indique seulement lesquelles sont remplies, sans jamais afficher les valeurs). Chaque source est facultative : si ses identifiants manquent, l'étape correspondante est simplement ignorée.</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">ScreenScraper (étape 1)</h3>
+    <ul>
+      <li><code>devid</code> / <code>devpassword</code> : identifiants <strong>développeur</strong>, différents de ton compte. Ils se demandent sur le forum ScreenScraper.</li>
+      <li><code>user</code> / <code>password</code> : ton compte ScreenScraper gratuit, pour de meilleurs quotas.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">IGDB (étape 2)</h3>
+    <ol>
+      <li>Connecte-toi sur <code>dev.twitch.tv/console/apps</code> avec un compte Twitch.</li>
+      <li>Crée une application (« Register Your Application »), avec l'URL de redirection <code>http://localhost</code>.</li>
+      <li>Copie le <code>client_id</code> et génère un <code>client_secret</code>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Traduction (étape 3)</h3>
+    <div class="tablewrap">
+    <table>
+      <tr><th>mode</th><th>Fonctionnement</th></tr>
+      <tr><td><code>auto</code></td><td>DeepL si une clé est renseignée, sinon Argos s'il est installé, sinon pas de traduction.</td></tr>
+      <tr><td><code>deepl</code></td><td>Meilleure qualité. Clé gratuite : 500 000 caractères par mois.</td></tr>
+      <tr><td><code>argos</code></td><td>Hors ligne, sans compte. Le modèle anglais → français se télécharge au premier lancement.</td></tr>
+      <tr><td><code>aucune</code></td><td>Les descriptions sans version française restent en anglais.</td></tr>
+    </table>
+    </div>
+  </div>
+
+  <p>Les variables d'environnement suivantes, si elles existent, remplacent les valeurs du fichier :
+  <code>SS_DEVID</code>, <code>SS_DEVPASSWORD</code>, <code>SS_USER</code>, <code>SS_PASSWORD</code>, <code>IGDB_CLIENT_ID</code>, <code>IGDB_CLIENT_SECRET</code>, <code>DEEPL_API_KEY</code>.</p>
+  <div class="note">Une fois rempli, <code>scraper.ini</code> contient tes mots de passe : ne le partage pas. Le serveur web ne le sert jamais.</div>
+</section>
+
+<section id="utilisation">
+  <h2><span class="num">5</span>Utilisation</h2>
+  <h3>Depuis l'interface web</h3>
+  <p>Ouvrez <a href="scrap.html">Paramètres › Scrap</a> : choisissez le dossier (démo ou roms), les systèmes et les options, puis « Lancer le scrap ». La progression s'affiche en direct, avec un bouton pour arrêter.</p>
+  <h3>En ligne de commande</h3>
+  <pre><code><span class="c"># macOS, Linux (depuis la racine de la ludothèque)</span>
+./app/scraper/scrap.sh --systems switch2
+./app/scraper/scrap.sh --roms ROM-DEMO
+./app/scraper/scrap.sh --refresh
+
+<span class="c"># Windows</span>
+app\scraper\scrap.bat --systems switch2
+
+<span class="c"># Partout, sans lanceur</span>
+python3 app/scraper/scraper.py --help</code></pre>
+
+  <h3>Options</h3>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Option</th><th>Rôle</th></tr>
+    <tr><td><code>--roms DOSSIER</code></td><td>Dossier des roms. Défaut : celui de <code>scraper.ini</code> s'il existe sur cette machine, sinon <code>roms/</code> de la ludothèque.</td></tr>
+    <tr><td><code>--systems A B …</code></td><td>Ne traiter que ces dossiers système.</td></tr>
+    <tr><td><code>--translator MODE</code></td><td><code>auto</code>, <code>deepl</code>, <code>argos</code> ou <code>aucune</code>.</td></tr>
+    <tr><td><code>--hash-max-mb N</code></td><td>Taille maximale pour calculer CRC/MD5 (défaut 512 ; <code>0</code> = jamais, <code>-1</code> = toujours).</td></tr>
+    <tr><td><code>--refresh</code></td><td>Ignorer le cache.</td></tr>
+    <tr><td><code>--new-only</code></td><td>Incrémental : ne traite que les systèmes qui ont de nouveaux jeux depuis le dernier passage (les autres ne sont ni interrogés ni réécrits).</td></tr>
+    <tr><td><code>--overrides fichier.json</code></td><td>Re-scrape des jeux précis avec un identifiant ScreenScraper / IGDB saisi à la main : <code>[{"system":"nes","file":"Metroid.nes","screenscraper":"1234"}]</code>.</td></tr>
+    <tr><td><code>--overwrite-manual</code></td><td>Avec <code>--overrides</code> : ne pas conserver les corrections faites à la main (mode édition) pour les jeux re-scrappés. Sans cette option, elles sont toujours conservées.</td></tr>
+    <tr><td><code>--systems-refresh</code></td><td>Actualise <code>app/systems-info.json</code> et les visuels des systèmes (logo, photo, fanart) depuis ScreenScraper. <code>--no-media</code> ignore les visuels.</td></tr>
+    <tr><td><code>--estimate</code></td><td>Affiche (JSON) le nombre de jeux à interroger, d'appels, la durée estimée et le quota ScreenScraper, sans rien scraper.</td></tr>
+    <tr><td><code>--list-unmatched</code></td><td>Affiche (JSON) les jeux sans correspondance, d'après le cache.</td></tr>
+    <tr><td><code>--test screenscraper|igdb|deepl</code></td><td>Teste les identifiants d'un service ; aucune clé n'est affichée.</td></tr>
+    <tr><td><code>--keep-existing</code></td><td>Ne pas remplacer un <code>gamelist.xml</code> existant : écrire <code>new.gamelist.xml</code>.</td></tr>
+    <tr><td><code>--help</code></td><td>Afficher l'aide.</td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="planifier">
+  <h2>Planifier un scrap</h2>
+  <p>Deux façons de lancer un scrap incrémental (<code>--new-only</code>) à intervalles réguliers :</p>
+  <ul>
+    <li><strong>Depuis la page Scrap</strong> (section « Scrap programmé ») : quotidien ou hebdomadaire, tant que le serveur de la ludothèque tourne. Un passage manqué est rattrapé au prochain démarrage.</li>
+    <li><strong>Avec le planificateur du système</strong>, sans serveur :
+      <ul>
+        <li>Linux : <code>crontab -e</code> puis <code>0 3 * * * /chemin/ludothèque/app/scraper/scrap.sh --new-only</code></li>
+        <li>macOS : même ligne avec <code>cron</code>, ou une tâche <code>launchd</code>.</li>
+        <li>Windows : « Planificateur de tâches » &gt; nouvelle tâche &gt; action <code>app\scraper\scrap.bat --new-only</code>.</li>
+      </ul></li>
+  </ul>
+  <p>Le quota ScreenScraper se renouvelle chaque jour : en cas de dépassement, le script s'arrête et reprend le lendemain grâce au cache.</p>
+</section>
+
+<section id="sorties">
+  <h2><span class="num">6</span>Fichiers produits</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Fichier</th><th>Contenu</th></tr>
+    <tr><td><code>&lt;système&gt;/gamelist.xml</code></td><td>Liste des jeux. S'il existait déjà, il est <strong>remplacé</strong> après une sauvegarde horodatée.</td></tr>
+    <tr><td><code>&lt;système&gt;/gamelist-AAAA-MM-JJ-HH-MM.bak</code></td><td>Sauvegarde de l'ancien <code>gamelist.xml</code> (avec <code>--keep-existing</code>, rien n'est remplacé et le résultat va dans <code>new.gamelist.xml</code>).</td></tr>
+    <tr><td><code>&lt;système&gt;/media/…</code></td><td>Médias téléchargés : <code>images</code>, <code>boxes</code>, <code>wheels</code>, <code>videos</code>, <code>manuals</code>.</td></tr>
+    <tr><td><code>app/scraper/scrap-report.csv</code></td><td>Provenance du titre et de la description de chaque jeu, ouvrable dans Excel.</td></tr>
+    <tr><td><code>app/scraper/cache/&lt;dossier&gt;/&lt;système&gt;.json</code></td><td>Résultats déjà obtenus, pour reprendre sans réinterroger les API. Un cache distinct par dossier de roms : la démo n'influence pas vos vrais jeux.</td></tr>
+  </table>
+  </div>
+  <p>Le rapport permet de repérer les descriptions traduites automatiquement (« IGDB (traduit par DeepL) ») et celles restées en anglais.</p>
+</section>
+
+<section id="limites">
+  <h2><span class="num">7</span>Points à savoir</h2>
+  <ul>
+    <li><strong>Systèmes</strong> : la liste (nom, extensions, identifiants ScreenScraper et IGDB) vient de <code>app/systemlist.xml</code>. Pour un dossier qui porte un autre nom, ajoutez-le à ce fichier (champs <code>id</code>, <code>ext</code>, <code>igdb</code>, éventuellement <code>aliases</code>).</li>
+    <li><strong>Empreintes CRC/MD5</strong> : calculées seulement pour les fichiers de moins de 512 Mo, car les <code>.nsp</code>/<code>.xci</code> de plusieurs Go prendraient très longtemps. <code>--hash-max-mb -1</code> force le calcul.</li>
+    <li><strong>Médias IGDB</strong> : ni logos (<code>&lt;thumbnail&gt;</code>), ni vidéos téléchargeables, ni manuels. Pour les jeux Switch 2 absents de ScreenScraper, ces balises restent vides.</li>
+    <li><strong>Balise <code>&lt;maps&gt;</code></strong> : toujours vide, aucune source ne fournit de cartes.</li>
+    <li><strong>Genres</strong> : le <code>genreid</code> Recalbox est déduit du libellé du genre ; la correspondance est approximative pour certains genres.</li>
+    <li><strong>Interruption</strong> : un Ctrl+C, ou le bouton « Arrêter » de la page Scrap, conserve le cache ; relancer reprend là où le script s'était arrêté.</li>
+  </ul>
+</section>
+
+<section id="depannage">
+  <h2><span class="num">8</span>Dépannage</h2>
+  <div class="card">
+    <h3 style="margin-top:0">« Le module requests est absent »</h3>
+    <p>Installez-le avec la commande de la section 3, puis relancez le serveur (<code>start_web-server</code>).</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">macOS, Linux : « Permission denied » sur un script</h3>
+    <p>Rendez-le exécutable une fois : <code>chmod +x app/scraper/scrap.sh</code>.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Windows : « python » ouvre le Microsoft Store ou ne fait rien</h3>
+    <p>Dans <em>Paramètres → Applications → Paramètres d'applications avancés → Alias d'exécution d'application</em>, désactive <code>python.exe</code> et <code>python3.exe</code>.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Windows, Git Bash : le mode interactif de Python bloque</h3>
+    <p>Lance <code>winpty python</code>, ou ajoute un alias :</p>
+    <pre><code>echo "alias python='winpty python'" &gt;&gt; ~/.bashrc
+source ~/.bashrc</code></pre>
+    <p class="muted">L'exécution d'un script (<code>python3 app/scraper/scraper.py</code>) n'est pas concernée.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Windows : « python » introuvable après l'installation</h3>
+    <p>Essaie <code>py --version</code>, puis redémarre le terminal, voire ta session Windows.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">« ScreenScraper désactivé »</h3>
+    <p>Le message indique la raison : identifiants développeur absents ou refusés, ou quota du jour atteint. Le script continue avec IGDB ; relance le lendemain pour compléter.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>scraper.py · ScreenScraper.fr + IGDB · format Recalbox</footer>
+
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paramètres – Ma ludothèque</title>
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--text:#1b1d29;--muted:#6b6f85;--accent:#2f5bea;--line:#e2e4ee;--chip:#e9ecf8}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--surface:#1e212d;--text:#eceef6;--muted:#9a9eb5;--accent:#7b9bff;--line:#2d3142;--chip:#2a2e42}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;margin:0 auto 0 0}
+.btn{background:var(--chip);color:var(--text);border:0;border-radius:12px;padding:8px 14px;text-decoration:none;font:inherit;font-weight:600;cursor:pointer;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 22px 18px;margin-bottom:16px}
+h2{font-size:20px}
+code{background:var(--chip);border-radius:6px;padding:1px 6px;font-size:.92em}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.status{display:inline-block;border-radius:999px;padding:2px 12px;font-size:14px;background:var(--chip)}
+.status.on{background:#f5a623;color:#1b1d29}
+#msg{margin-top:8px;min-height:1.5em}
+#msg.err{color:#c0392b}
+.muted{color:var(--muted);font-size:14px}
+label.check{display:flex;gap:10px;align-items:center;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px}
+</style>
+</head>
+<body data-back="../../index.html">
+<header><h1>⚙️ Paramètres</h1><a class="btn" href="help.html">Aide</a><a class="btn" href="../../index.html">← Retour à la ludothèque</a></header>
+<div class="wrap">
+
+<section id="demarrage">
+<h2>Démarrage</h2>
+<p>Mode dans lequel la ludothèque s'ouvre :</p>
+<label class="opt" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="radio" name="startmode" value="classic" style="width:20px;height:20px"><span><strong>Classique</strong> : votre collection locale (dossier <code>roms</code>, ou <code>ROM-DEMO</code> si la démo est active).</span></label>
+<label class="opt" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="radio" name="startmode" value="recalbox" style="width:20px;height:20px"><span><strong>Recalbox</strong> : la collection de votre Recalbox, lue sur le réseau (voir ci-dessous).</span></label>
+<label class="opt" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="radio" name="startmode" value="couch" style="width:20px;height:20px"><span><strong>Plein écran</strong> : la vue canapé, pensée pour la manette, avec la dernière source utilisée (locale ou Recalbox).</span></label>
+<p class="muted">Le mode classique ou Recalbox s'applique au démarrage du serveur ; le bouton « 💾 Local / 📡 Recalbox » de l'accueil permet d'en changer à tout moment. Le navigateur n'autorise le vrai plein écran qu'après un clic ou une touche : la vue canapé propose un bouton « ⛶ Plein écran ».</p>
+<div id="startmsg" role="status" class="muted"></div>
+</section>
+
+<section id="recalbox">
+<h2>Recalbox</h2>
+<p>La ludothèque peut consulter la collection d'une Recalbox allumée sur votre réseau et y lancer des jeux. En mode Recalbox, seuls les systèmes et les jeux de la Recalbox sont affichés ; la démo est désactivée.</p>
+<div class="row"><label for="rbhost" style="min-width:150px">Adresse de la Recalbox</label><input type="text" id="rbhost" placeholder="recalbox.local" autocomplete="off" style="flex:1;min-width:200px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px">
+  <button class="btn" id="rbtest" type="button">Tester la connexion</button></div>
+<div id="rbtestmsg" role="status" class="muted"></div>
+<h3>Partage réseau</h3>
+<p>Sans partage, la collection est consultée en lecture seule par l'API de la Recalbox. Le partage <code>\\RECALBOX\share</code> permettra de scrapper et de modifier les fiches directement sur la Recalbox (prochaine version).</p>
+<ul class="muted">
+<li>macOS : Finder › Aller › Se connecter au serveur › <code>smb://recalbox.local/share</code>, puis indiquez <code>/Volumes/share</code>.</li>
+<li>Windows : indiquez directement <code>\\RECALBOX\share</code>.</li>
+<li>Linux : montez le partage (par exemple dans <code>/mnt/recalbox</code>) et indiquez ce dossier.</li>
+</ul>
+<div class="row"><label for="rbshare" style="min-width:150px">Dossier du partage</label><input type="text" id="rbshare" placeholder="/Volumes/share" autocomplete="off" style="flex:1;min-width:200px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px"></div>
+<div class="row"><button class="btn primary" id="rbsave" type="button">Enregistrer</button>
+  <button class="btn" id="rbon" type="button">Passer en mode Recalbox</button><button class="btn" id="rboff" type="button">Revenir au mode classique</button></div>
+<div id="rbmsg" role="status"></div>
+<p class="muted">Accès local uniquement : la Recalbox n'a pas de mot de passe sur son API, la ludothèque ne relaie donc ces commandes que depuis cet ordinateur.</p>
+</section>
+
+<section>
+<h2>Affichage</h2>
+<label class="check"><input type="checkbox" id="unscraped"> Afficher aussi les jeux sans fiche (pas de <code>gamelist.xml</code> : le titre est tiré du nom de fichier)</label>
+<p class="muted">Réglage mémorisé dans ce navigateur.</p>
+</section>
+
+<section>
+<h2>Scrap</h2>
+<p>Récupérer jaquettes, descriptions, dates et vidéos de vos jeux (ScreenScraper, IGDB, traduction en français) : <a class="btn" href="scrap.html">Ouvrir la page Scrap</a></p>
+</section>
+
+<section id="editsec">
+<h2>Mode édition</h2>
+<p>Quand il est activé, chaque fiche propose un bouton <strong>Modifier</strong> : tout ce qui apparaît dans la fiche peut être corrigé depuis l'interface (textes, note, favori, images, vidéo, manuel, cartes), et un bouton <strong>Re-scrapper ce jeu</strong> relance le scraper sur ce seul jeu.</p>
+<p>Chaque correction est écrite dans le <code>gamelist.xml</code> du système (avec une sauvegarde <code>gamelist-AAAA-MM-JJ-HH-MM.bak</code>) et mémorisée à part : <strong>un nouveau scrap conserve vos corrections</strong>, sauf si vous cochez « écraser aussi mes corrections ». Si un autre outil réécrit le <code>gamelist.xml</code>, la page vous propose de réappliquer vos corrections.</p>
+<label class="opt" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="editmode" style="width:20px;height:20px"><span>Activer le mode édition</span></label>
+<div id="editmsg" role="status" class="muted"></div>
+<p class="muted" id="editro" hidden>Le serveur est ouvert au réseau : le mode édition est indisponible par sécurité.</p>
+</section>
+
+<section>
+<h2>Démo</h2>
+<p>Pas de ROM sous la main ? Le mode démo crée une ludothèque virtuelle dans le dossier <code>ROM-DEMO</code> : un dossier par système et quelques fichiers factices portant des noms de vrais jeux. Votre vrai dossier <code>roms</code> n'est jamais modifié. Tant que la démo est active, la page parcourt <code>ROM-DEMO</code> ; en la désactivant, vous retrouvez votre dossier <code>roms</code>.</p>
+<p>Les jeux sont listés dans <code>app/demo-games.txt</code> (modifiable). Pour avoir jaquettes et descriptions, passez un logiciel de scrap sur <code>ROM-DEMO</code>.</p>
+<p>💡 Lancez d'abord la démo <em>sans</em> scrap : vous verrez à quoi ressemble l'interface non enrichie (titres tirés des noms de fichiers, pas de jaquettes). Puis passez sur la <a href="scrap.html">page Scrap</a> pour récupérer images et infos et comparer.</p>
+<p>État : <span class="status" id="state">…</span></p>
+<div class="row">
+  <button class="btn primary" id="start" type="button">Lancer la démo</button>
+  <button class="btn" id="stop" type="button">Désactiver la démo</button>
+  <button class="btn" id="delete" type="button">Supprimer les fichiers de démo</button>
+</div>
+<div id="msg" role="status"></div>
+<p class="muted" id="ro" hidden>Le serveur est ouvert au réseau : ces boutons sont désactivés par sécurité. Relancez-le en accès local (option 1 de <code>start_web-server.sh -I</code>).</p>
+</section>
+
+<section>
+<h2>À venir</h2>
+<p class="muted">Cette page accueillera les prochains réglages de la ludothèque, version après version.</p>
+</section>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const msg = (t, err) => { $("#msg").textContent = t; $("#msg").className = err ? "err" : ""; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+$("#unscraped").checked = store.get("showUnscraped", true);
+$("#unscraped").onchange = e => store.set("showUnscraped", e.target.checked);
+
+let cur = null;
+async function refresh() {
+  try {
+    cur = await fetch("/api/settings").then(r => r.json());
+  } catch (e) { $("#state").textContent = "serveur injoignable"; return; }
+  $("#state").textContent = cur.demo ? "démo ACTIVE (dossier " + cur.demo_dir + ")" : "démo désactivée (dossier roms)";
+  $("#state").className = "status" + (cur.demo ? " on" : "");
+  $("#start").textContent = cur.demo_exists ? (cur.demo ? "Recréer / compléter la démo" : "Lancer la démo") : "Lancer la démo";
+  $("#start").disabled = !cur.can_write;
+  $("#stop").disabled = !cur.can_write || !cur.demo;
+  $("#delete").disabled = !cur.can_write || !cur.demo_exists;
+  $("#ro").hidden = cur.can_write;
+  $("#editmode").checked = !!cur.edit; $("#editmode").disabled = !cur.can_write || cur.source === "recalbox"; $("#editro").hidden = cur.can_write;
+  const remote = cur.source === "recalbox";
+  if (remote) {                                           // la démo n'existe pas en mode Recalbox
+    for (const id of ["#start", "#stop", "#delete"]) $(id).disabled = true;
+    $("#state").textContent = "indisponible en mode Recalbox"; $("#state").className = "status";
+  }
+  for (const r of document.querySelectorAll("input[name=startmode]")) { r.checked = r.value === (cur.start_mode || "classic"); r.disabled = !cur.can_write; }
+  if (document.activeElement !== $("#rbhost")) $("#rbhost").value = (cur.recalbox && cur.recalbox.host) || "";
+  if (document.activeElement !== $("#rbshare")) $("#rbshare").value = (cur.recalbox && cur.recalbox.share) || "";
+  for (const id of ["#rbhost", "#rbshare", "#rbsave", "#rbtest"]) $(id).disabled = !cur.can_write;
+  $("#rbon").disabled = !cur.can_write || remote; $("#rboff").disabled = !cur.can_write || !remote;
+}
+const rbpost = (url, body) => fetch(url, { method: "POST", headers: { "X-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+  .then(r => r.json()).catch(() => ({ ok: false, error: "Serveur injoignable." }));
+for (const r of document.querySelectorAll("input[name=startmode]")) r.onchange = async () => {
+  const d = await rbpost("/api/remote/settings", { start_mode: r.value });
+  $("#startmsg").textContent = d.ok ? "✓ Enregistré : " + ({ classic: "mode classique", recalbox: "mode Recalbox", couch: "plein écran" })[r.value] + " au prochain démarrage." : "✗ " + d.error;
+};
+$("#rbtest").onclick = async () => {
+  $("#rbtestmsg").textContent = "Test en cours…";
+  const d = await rbpost("/api/remote/test", { host: $("#rbhost").value.trim() || "recalbox.local" });
+  if (!d.ok) { $("#rbtestmsg").textContent = "✗ " + d.error; return; }
+  const v = d.versions || {}, ver = v.recalbox || v.Recalbox || Object.values(v)[0] || "";
+  $("#rbtestmsg").textContent = "✓ Recalbox trouvée" + (ver ? " (version " + ver + ")" : "") + (d.architecture ? " — " + d.architecture : "") + ".";
+};
+$("#rbsave").onclick = async () => {
+  const d = await rbpost("/api/remote/settings", { host: $("#rbhost").value.trim() || "recalbox.local", share: $("#rbshare").value.trim() });
+  if (!d.ok) { $("#rbmsg").className = "bad"; $("#rbmsg").textContent = "✗ " + d.error; return; }
+  $("#rbmsg").className = "";
+  $("#rbmsg").textContent = "✓ Enregistré." + (d.recalbox.share ? (d.share.ok ? " Partage accessible." : " Partage : " + d.share.reason + ".") : "");
+  refresh();
+};
+const setSource = async src => {
+  const d = await rbpost("/api/source", { source: src });
+  $("#rbmsg").textContent = d.ok ? (src === "recalbox" ? "✓ Mode Recalbox actif : l'accueil affiche la collection de la Recalbox." : "✓ Mode classique actif.") : "✗ " + d.error;
+  refresh();
+};
+$("#rbon").onclick = () => setSource("recalbox");
+$("#rboff").onclick = () => setSource("local");
+$("#editmode").onchange = async e => {
+  const on = e.target.checked;
+  try {
+    const d = await fetch("/api/edit/mode", { method: "POST", headers: { "X-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify({ enabled: on }) }).then(r => r.json());
+    if (!d.ok) throw new Error(d.error || "Échec");
+    $("#editmsg").textContent = d.edit ? "✓ Mode édition activé." : "Mode édition désactivé.";
+  } catch (err) { $("#editmsg").textContent = "Échec : " + err.message; e.target.checked = !on; }
+};
+async function startDemo() {
+  for (const b of document.querySelectorAll(".row button")) b.disabled = true;
+  try {
+    const d = await LudoDemo.run($("#msg"));
+    if (d.warnings && d.warnings.length) $("#msg").append(` (${d.warnings.length} avertissement(s))`);
+    setTimeout(() => location.reload(), 900);
+  } catch (e) { msg("Échec : " + e.message, true); await refresh(); }
+}
+async function act(route, okText) {
+  for (const b of document.querySelectorAll(".row button")) b.disabled = true;
+  msg("En cours…");
+  try {
+    const r = await fetch(route, { method: "POST", headers: { "X-Admin": "1" } });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "Échec");
+    msg(okText(d));
+    setTimeout(() => location.reload(), 900);
+  } catch (e) { msg("Échec : " + e.message, true); await refresh(); }
+}
+$("#start").onclick = startDemo;
+$("#stop").onclick = () => act("/api/demo/stop", () => "Démo désactivée : retour à votre dossier roms.");
+$("#delete").onclick = () => {
+  if (confirm("Supprimer définitivement le dossier ROM-DEMO et ses fichiers factices ? (Votre dossier roms n'est pas touché.)"))
+    act("/api/demo/delete", d => d.removed ? "Fichiers de démo supprimés." : "Rien à supprimer (ce dossier n'a pas été créé par la démo).");
+};
+refresh();
+</script>
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

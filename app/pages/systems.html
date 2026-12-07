@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systèmes – Ma ludothèque</title>
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--text:#1b1d29;--muted:#6b6f85;--accent:#2f5bea;--line:#e2e4ee;--chip:#e9ecf8;--logo:#8b90a8}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--surface:#1e212d;--text:#eceef6;--muted:#9a9eb5;--accent:#7b9bff;--line:#2d3142;--chip:#2a2e42;--logo:#5b6078}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:22px;margin:0 auto 0 0}
+.btn{background:var(--chip);color:var(--text);border:0;border-radius:12px;padding:8px 14px;text-decoration:none;font:inherit;font-weight:600;cursor:pointer;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn[aria-pressed=true]{background:var(--accent);color:#fff}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+input[type=number]{width:92px}input[type=checkbox]{width:20px;height:20px}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:16px;display:flex;gap:12px 18px;flex-wrap:wrap;align-items:flex-end}
+.panel label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.panel label.chk{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--text)}
+.muted{color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;color:inherit;font:inherit;display:flex;flex-direction:column}
+.card:hover{border-color:var(--accent)}
+.vis{height:120px;background:var(--logo);display:flex;align-items:center;justify-content:center;font-size:40px;position:relative;overflow:hidden}
+.vis img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
+.vis img.logo{position:relative;max-width:80%;max-height:70%;object-fit:contain}
+.info{padding:10px 14px 12px}.name{font-weight:600}.sub{color:var(--muted);font-size:14px}
+.tag{display:inline-block;font-size:12px;background:var(--chip);border-radius:999px;padding:1px 8px;margin:4px 4px 0 0;color:var(--muted)}
+.tag.on{color:var(--accent);font-weight:600}
+dialog{border:0;border-radius:20px;padding:0;width:min(900px,94vw);max-height:92vh;background:var(--surface);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dhead{display:flex;justify-content:space-between;align-items:start;gap:12px;padding:18px 22px 6px}.dhead h2{margin:0;font-size:24px}
+.dbody{padding:6px 22px 22px;overflow:auto;max-height:calc(92vh - 80px)}
+.dbody h3{margin:18px 0 6px;font-size:17px}
+.shots{display:flex;gap:10px;overflow-x:auto;margin:8px 0}
+.shots figure{margin:0;flex:none;text-align:center}.shots img{height:170px;border-radius:10px;background:var(--logo);padding:8px;object-fit:contain;max-width:420px}
+.shots figcaption{font-size:12px;color:var(--muted)}
+table.kv{width:100%;border-collapse:collapse;font-size:15px}
+table.kv th{text-align:left;color:var(--muted);font-weight:400;width:38%;vertical-align:top;padding:4px 10px 4px 0}
+table.kv td{padding:4px 0;overflow-wrap:anywhere}
+.src{font-size:11px;border-radius:6px;padding:0 6px;margin-left:6px;background:var(--chip);color:var(--muted);white-space:nowrap}
+progress{width:100%;height:14px;accent-color:var(--accent)}
+#log{font:13px/1.3 ui-monospace,Menlo,Consolas,monospace;background:var(--chip);border-radius:10px;padding:8px 10px;height:7.4em;overflow:hidden;white-space:pre;margin-top:6px}
+#refbox{flex-direction:column;align-items:stretch}
+</style>
+</head>
+<body data-back="../../index.html">
+<header><h1>🕹️ Systèmes</h1>
+  <input type="search" id="q" placeholder="Rechercher un système…" aria-label="Rechercher">
+  <select id="sort" aria-label="Tri">
+    <option value="name">Nom (A → Z)</option><option value="name-desc">Nom (Z → A)</option>
+    <option value="year-asc">Année (ancienne d'abord)</option><option value="year-desc">Année (récente d'abord)</option>
+    <option value="brand">Fabricant</option><option value="games">Nombre de jeux</option>
+  </select>
+  <a class="btn" href="settings.html">⚙️ Paramètres</a><a class="btn" href="help.html#systemes">Aide</a><a class="btn" href="../../index.html">← Ludothèque</a>
+</header>
+<main>
+  <section class="panel" aria-label="Filtres">
+    <label>Fabricant<select id="brand"><option value="">Tous les fabricants</option></select></label>
+    <label>Type<select id="type"><option value="">Tous les types</option></select></label>
+    <label>Année de sortie<span><input type="number" id="yMin" min="1950" max="2100" placeholder="de" aria-label="Année minimale"> – <input type="number" id="yMax" min="1950" max="2100" placeholder="à" aria-label="Année maximale"></span></label>
+    <label class="chk"><input type="checkbox" id="mine">Avec des jeux dans ma ludothèque</label>
+    <label class="chk"><input type="checkbox" id="custom">Hors Recalbox seulement</label>
+    <button class="btn" id="reset" type="button">Réinitialiser</button>
+  </section>
+  <section class="panel" id="refbox">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <button class="btn primary" id="refresh" type="button">Actualiser depuis ScreenScraper</button>
+      <label class="chk"><input type="checkbox" id="withMedia" checked>Télécharger les visuels (logo, photo, fanart — Europe / France)</label>
+      <span class="muted" id="updated"></span>
+    </div>
+    <div id="prog" hidden><progress id="bar" max="100" value="0"></progress><div id="log" aria-hidden="true"></div></div>
+    <div id="refmsg" role="status" class="muted"></div>
+  </section>
+  <div class="muted" id="count" style="margin-bottom:12px"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t, p, ...k) => { const n = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (a === "text") n.textContent = v; else if (a.startsWith("on")) n.addEventListener(a.slice(2), v); else n.setAttribute(a, v); } n.append(...k.filter(x => x != null)); return n; };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const fold = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const TYPES = { arcade: "Arcade", console: "Console", handheld: "Portable", computer: "Ordinateur", virtual: "Virtuel", engine: "Moteur de jeu", port: "Portage", fantasy: "Console fantaisie" };
+const DEVICE = { no: "non", optional: "facultatif", recommended: "recommandé", mandatory: "obligatoire" };
+const SUPPORT = { cart: "cartouche", cd: "disque optique", hd: "disque dur", tape: "cassette", qd: "Quick Disk", fd3: "disquette 3\"", fd35: "disquette 3,5\"", fd525: "disquette 5,25\"", pcb: "carte arcade", md: "Microdrive", file: "fichier" };
+const DEF = { brand: "", type: "", yMin: "", yMax: "", mine: false, custom: false, sort: "name" };
+const prefs = Object.assign({}, DEF, store.get("sysPrefs", {}));
+let data = null, timer = null, next = 0;
+const media = (s, k) => s.media && s.media[k] ? "../" + s.media[k].path.split("/").map(encodeURIComponent).join("/") : "";
+// fabricant et année : ScreenScraper en priorité, sinon le référentiel
+const brandOf = s => (s.ss && s.ss.compagnie) || s.brand || "";
+const yearOf = s => parseInt((s.ss && s.ss.datedebut) || "", 10) || s.year || 0;
+
+async function load() {
+  try { data = await fetch("/api/systems").then(r => r.json()); }
+  catch (e) { $("#count").textContent = "Serveur injoignable : lancez la page via start_web-server."; return; }
+  const fill = (sel, vals, lab) => { sel.length = 1; for (const v of vals) sel.append(el("option", { value: v, text: lab ? lab(v) : v })); };
+  fill($("#brand"), [...new Set(data.systems.map(brandOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")));
+  fill($("#type"), [...new Set(data.systems.map(s => s.type).filter(Boolean))].sort(), t => TYPES[t] || t);
+  for (const [id, k] of [["#brand", "brand"], ["#type", "type"], ["#sort", "sort"]]) { $(id).value = prefs[k]; if ($(id).value !== prefs[k]) { $(id).selectedIndex = 0; prefs[k] = $(id).value; } }
+  $("#yMin").value = prefs.yMin; $("#yMax").value = prefs.yMax; $("#mine").checked = prefs.mine; $("#custom").checked = prefs.custom;
+  $("#updated").textContent = data.updated ? "Dernière actualisation : " + data.updated.replace("T", " ").slice(0, 16) : "Jamais actualisé : seules les informations du référentiel sont affichées.";
+  $("#refresh").disabled = !data.can_write || data.running;
+  if (!data.can_write) $("#refmsg").textContent = "Serveur ouvert au réseau : actualisation indisponible.";
+  render();
+  if (data.running && !timer) { $("#prog").hidden = false; poll(); }
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name, "fr");
+const last = (a, b, f) => (a ? 0 : 1) - (b ? 0 : 1) || f();
+const SORTS = { name: byName, "name-desc": (a, b) => byName(b, a),
+  "year-asc": (a, b) => last(yearOf(a), yearOf(b), () => yearOf(a) - yearOf(b) || byName(a, b)),
+  "year-desc": (a, b) => last(yearOf(a), yearOf(b), () => yearOf(b) - yearOf(a) || byName(a, b)),
+  brand: (a, b) => last(brandOf(a), brandOf(b), () => brandOf(a).localeCompare(brandOf(b), "fr") || byName(a, b)),
+  games: (a, b) => b.games - a.games || byName(a, b) };
+
+function render() {
+  const q = fold($("#q").value.trim()), y0 = parseInt(prefs.yMin, 10), y1 = parseInt(prefs.yMax, 10);
+  const list = data.systems.filter(s => {
+    if (prefs.brand && brandOf(s) !== prefs.brand) return false;
+    if (prefs.type && s.type !== prefs.type) return false;
+    if (prefs.mine && !s.games) return false;
+    if (prefs.custom && !s.custom) return false;
+    const y = yearOf(s);
+    if ((y0 || y1) && !y) return false;
+    if (y0 && y < y0) return false;
+    if (y1 && y > y1) return false;
+    return !q || fold([s.name, s.id, brandOf(s), ...s.aliases, ...Object.values((s.ss && s.ss.noms) || {})].join(" ")).includes(q);
+  }).sort(SORTS[prefs.sort] || byName);
+  $("#count").textContent = `${list.length} système${list.length > 1 ? "s" : ""} sur ${data.systems.length}`;
+  const grid = $("#grid"); grid.replaceChildren();
+  if (!list.length) { grid.append(el("div", { class: "muted", text: "Aucun système ne correspond à ces filtres." })); return; }
+  for (const s of list) {
+    const logo = media(s, "logo"), bg = media(s, "fanart") || media(s, "photo");
+    const vis = el("div", { class: "vis" }, bg ? el("img", { class: "bg", src: bg, alt: "", loading: "lazy" }) : null, logo ? el("img", { class: "logo", src: logo, alt: "", loading: "lazy" }) : (bg ? null : "🕹️"));
+    grid.append(el("button", { class: "card", type: "button", onclick: () => openSys(s) }, vis,
+      el("div", { class: "info" }, el("div", { class: "name", text: s.name }),
+        el("div", { class: "sub", text: [brandOf(s), yearOf(s) || "", TYPES[s.type] || s.type].filter(Boolean).join(" · ") }),
+        s.games ? el("span", { class: "tag on", text: s.games + " jeu" + (s.games > 1 ? "x" : "") }) : null,
+        s.custom ? el("span", { class: "tag", text: "hors Recalbox" }) : null)));
+  }
+}
+
+function openSys(s) {
+  const dlg = $("#dlg"), ss = s.ss || {}, noms = ss.noms || {};
+  const X = v => [v, "XML"], S = v => [v, "ScreenScraper"], J = v => [v, "compagnon"];
+  const row = (k, pair) => pair && pair[0] !== "" && pair[0] != null ? el("tr", {}, el("th", { text: k }), el("td", {}, String(pair[0]), el("span", { class: "src", text: pair[1] }))) : null;
+  const table = rows => el("table", { class: "kv" }, ...rows.map(r => row(r[0], r[1])));
+  const types = s.ext_types ? s.ext_types.split(",").map(g => { const [k, v] = g.split("="); return (k === "*" ? "toutes" : k.split("|").map(e => "." + e).join(" ")) + " : " + (SUPPORT[v] || v); }).join(" ; ") : "";
+  const shots = ["logo", "photo", "fanart"].filter(k => media(s, k)).map(k => el("figure", {}, el("img", { src: media(s, k), alt: k, loading: "lazy" }),
+    el("figcaption", { text: ({ logo: "Logo", photo: "Photo", fanart: "Fanart" })[k] + " — " + s.media[k].type + (s.media[k].region ? " (" + s.media[k].region + ")" : "") })));
+  const nameRows = Object.entries(noms).map(([k, v]) => [({ nom_eu: "Nom Europe", nom_us: "Nom États-Unis", nom_jp: "Nom Japon", nom_recalbox: "Nom Recalbox", nom_retropie: "Nom RetroPie", nom_launchbox: "Nom LaunchBox", nom_hyperspin: "Nom HyperSpin", noms_commun: "Noms communs" })[k] || k, S(v)]);
+  const parent = ss.parentid && data.systems.find(x => x.ss_id === parseInt(ss.parentid, 10));
+  dlg.replaceChildren(
+    el("div", { class: "dhead" }, el("h2", { text: s.name }), el("div", {},
+      s.games ? el("a", { class: "btn", href: "../../index.html", text: "Voir les jeux", onclick: () => { const p = store.get("prefs", {}); p.sys = s.id; store.set("prefs", p); } }) : null, " ",
+      el("button", { class: "btn", type: "button", text: "✕", "aria-label": "Fermer", onclick: () => dlg.close() }))),
+    el("div", { class: "dbody" },
+      shots.length ? el("div", { class: "shots" }, ...shots) : null,
+      el("h3", { text: "Identité" }), table([["Nom du dossier", X(s.id)], ["Alias de dossiers", J(s.aliases.join(", "))], ["UUID", X(s.uuid)],
+        ["Origine", [s.custom ? "système ajouté par la ludothèque (hors Recalbox)" : "Recalbox", "compagnon"]],
+        ["Identifiant ScreenScraper", X(s.ss_id || "")], ["Système parent", S(ss.parentid ? (parent ? parent.name + " (" + ss.parentid + ")" : ss.parentid) : "")],
+        ["Plateforme IGDB", J(s.igdb)], ["Jeux dans la ludothèque", [s.games || "", "ludothèque"]]]),
+      nameRows.length ? el("h3", { text: "Noms" }) : null, nameRows.length ? table(nameRows) : null,
+      el("h3", { text: "Caractéristiques" }), table([["Fabricant", X(s.brand)], ["Compagnie", S(ss.compagnie)], ["Type", X(TYPES[s.type] || s.type)], ["Type (ScreenScraper)", S(ss.type)],
+        ["Date de sortie", X(s.releasedate)], ["Début de production", S(ss.datedebut)], ["Fin de production", S(ss.datefin)],
+        ["Type de ROM", S(ss.romtype)], ["Support d'origine", S(ss.supporttype)], ["Supports par extension", X(types)]]),
+      el("h3", { text: "Fichiers" }), table([["Extensions (Recalbox)", X(s.ext_recalbox)], ["Extensions (ScreenScraper)", S(ss.extensions)], ["Extensions reconnues par la ludothèque", [s.ext.join(" "), "XML + compagnon"]]]),
+      el("h3", { text: "Jeu" }), table([["Manette", X(DEVICE[s.pad] || s.pad)], ["Clavier", X(DEVICE[s.keyboard] || s.keyboard)], ["Souris", X(DEVICE[s.mouse] || s.mouse)], ["Pistolet", X(DEVICE[s.lightgun] || s.lightgun)],
+        ["RetroAchievements", X(s.retroachievements ? "oui" : "non")],
+        ["Émulateurs déclarés", X(s.emulators && s.emulators.length ? s.emulators.map(e => e.emulator + " / " + e.core).join(", ") : "aucun")]]),
+      ss.medias && ss.medias.length ? el("h3", { text: "Visuels disponibles sur ScreenScraper" }) : null,
+      ss.medias && ss.medias.length ? el("p", { class: "muted", text: ss.medias.map(t => (data.media_types && data.media_types[t]) || t).join(", ") }) : null,
+      !s.ss.id ? el("p", { class: "muted", text: s.ss_id ? "Informations ScreenScraper non encore récupérées : utilisez « Actualiser depuis ScreenScraper »." : "Ce système n'a pas d'identifiant ScreenScraper." }) : null));
+  dlg.showModal();
+}
+$("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+function update() {
+  prefs.brand = $("#brand").value; prefs.type = $("#type").value; prefs.sort = $("#sort").value;
+  prefs.yMin = $("#yMin").value.trim(); prefs.yMax = $("#yMax").value.trim(); prefs.mine = $("#mine").checked; prefs.custom = $("#custom").checked;
+  store.set("sysPrefs", prefs); render();
+}
+for (const id of ["#q", "#brand", "#type", "#sort", "#yMin", "#yMax", "#mine", "#custom"]) $(id).addEventListener("input", update);
+$("#reset").onclick = () => { Object.assign(prefs, DEF, { sort: prefs.sort }); $("#q").value = ""; store.set("sysPrefs", prefs); load(); };
+
+$("#refresh").onclick = async () => {
+  const media = $("#withMedia").checked;
+  if (!confirm("Interroger ScreenScraper pour tous les systèmes" + (media ? " et télécharger leurs visuels" : "") + " ? Cela consomme une partie du quota du jour.")) return;
+  $("#refresh").disabled = true; $("#refmsg").textContent = ""; $("#log").textContent = ""; $("#bar").value = 0; $("#prog").hidden = false;
+  let d; try { d = await fetch("/api/systems/refresh", { method: "POST", headers: { "X-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify({ media }) }).then(r => r.json()); } catch (e) { d = { ok: false, error: "Serveur injoignable." }; }
+  if (!d.ok) { $("#refmsg").textContent = "✗ " + d.error; $("#refresh").disabled = false; $("#prog").hidden = true; return; }
+  next = 0; lines.length = 0; poll();
+};
+const lines = [];
+async function poll() {
+  let st; try { st = await fetch("/api/scrap/status?since=" + next).then(r => r.json()); } catch (e) { timer = setTimeout(poll, 1500); return; }
+  next = st.next;
+  for (const l of st.lines) if (l.trim()) lines.push(l.trim());
+  $("#log").textContent = lines.slice(-6).join("\n");
+  const p = st.progress; $("#bar").value = p.n ? Math.round(100 * p.i / p.n) : Math.round(p.fraction * 100);
+  if (st.running) { timer = setTimeout(poll, 700); return; }
+  timer = null; $("#bar").value = 100;
+  $("#refmsg").textContent = st.exit_code === 0 ? "✓ Actualisation terminée." : st.stopped ? "Actualisation arrêtée." : "✗ L'actualisation a échoué : " + (lines[lines.length - 1] || "code " + st.exit_code);
+  await load();
+}
+load();
+</script>
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>

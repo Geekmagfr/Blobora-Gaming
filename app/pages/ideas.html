@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boîte à idées – Ma ludothèque</title>
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--text:#1b1d29;--muted:#6b6f85;--accent:#2f5bea;--line:#e2e4ee;--chip:#e9ecf8;--ok:#15803d;--mid:#b45309;--no:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#14161f;--surface:#1e212d;--text:#eceef6;--muted:#9a9eb5;--accent:#7b9bff;--line:#2d3142;--chip:#2a2e42;--ok:#4ade80;--mid:#fbbf24;--no:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;margin:0 auto 0 0}
+.btn{background:var(--chip);color:var(--text);border-radius:12px;padding:8px 14px;text-decoration:none;font-weight:600}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 22px 16px;margin-bottom:16px}
+h2{font-size:20px}
+a{color:var(--accent)}
+.muted{color:var(--muted);font-size:14px}
+ul.ideas{list-style:none;padding:0;margin:0}
+ul.ideas>li{padding:12px 0;border-top:1px solid var(--line)}
+ul.ideas>li:first-child{border-top:0}
+.title{font-weight:600}
+.badge{display:inline-block;border-radius:999px;padding:0 10px;font-size:13px;font-weight:600;margin-left:6px;background:var(--chip)}
+.b-ok{color:var(--ok)} .b-mid{color:var(--mid)} .b-no{color:var(--no)}
+.remark{margin:6px 0 0;padding:8px 12px;border-left:4px solid var(--accent);background:var(--chip);border-radius:0 10px 10px 0;font-size:15px}
+.remark b{display:block;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+</style>
+</head>
+<body data-back="about.html">
+<header><h1>💡 Boîte à idées</h1><a class="btn" href="about.html">À propos</a><a class="btn" href="help.html">Aide</a><a class="btn" href="../../index.html">← Retour à la ludothèque</a></header>
+<div class="wrap">
+<section>
+<h2>À propos de cette page</h2>
+<p>Les pistes d'amélioration envisagées pour la ludothèque. Rien ici n'est promis : c'est un carnet de notes. Les <em>remarques de Claude</em> indiquent ce qui paraît faisable, ce qui l'est avec des réserves, et ce qui ne le sera pas.</p>
+<p class="muted">Légende : <span class="b-ok">● Faisable</span> · <span class="b-mid">● Faisable avec réserves</span> · <span class="b-no">● Non retenu</span></p>
+</section>
+<div id="lists"></div>
+</div>
+
+<script>
+"use strict";
+const S = { done: ["Fait", "b-ok"], ok: ["Faisable", "b-ok"], mid: ["Avec réserves", "b-mid"], no: ["Non retenu", "b-no"] };
+// [titre, détail, état (facultatif), remarque de Claude (facultatif)]
+const GROUPS = [
+ ["Scrap", [
+  ["Scrap d'un seul jeu", "Un bouton « Re-scrapper ce jeu » dans la fiche, pour corriger une mauvaise reconnaissance sans relancer tout un système."],
+  ["Jeux non reconnus", "Liste des jeux sans correspondance (issue de scrap-report.csv), avec saisie manuelle d'un identifiant ScreenScraper ou IGDB.", "done", "Liste lue dans le cache du scrap (mêmes données que scrap-report.csv, mais pour tous les systèmes du dossier choisi), saisie manuelle des identifiants et re-scrap ciblé."],
+  ["Estimation avant lancement", "Nombre d'appels et durée prévus, avec l'état du quota ScreenScraper.", "done", "Estimation indicative (appels min/max, durée) et quota du jour affiché pour un compte ScreenScraper utilisateur."],
+  ["Scrap programmé ou incrémental", "Ne traiter que les nouveaux fichiers depuis le dernier passage.", "done", "Option « nouveaux jeux seulement » et programmation quotidienne ou hebdomadaire ; elle ne tourne que tant que le serveur est lancé (planification système décrite dans le guide)."],
+  ["Éditer scraper.ini depuis la page", "Avec un bouton « Tester la connexion » ; les clés resteraient masquées.", "done", "Les clés ne sont jamais réaffichées, les commentaires du fichier sont conservés, une sauvegarde scraper.ini.bak est faite avant chaque écriture."]]],
+ ["Navigation et consultation", [
+  ["Tris et filtres", "Par note, année, genre, nombre de joueurs, éditeur ; filtres combinables et mémorisés.", "done", "Réalisé en version 0.8.1 : tri par nom, note, année, système, éditeur, genre et joueurs ; filtres combinables et mémorisés."],
+  ["Vues multiples", "Grille, liste dense, et un mode « plein écran canapé » pensé pour la manette.", "done", "Réalisé en version 0.8.1 : grille (trois tailles), liste dense et mode canapé plein écran piloté à la manette."],
+  ["Collections", "Listes personnelles (« à faire », « multijoueur local ») en plus des favoris."],
+  ["Jeu aléatoire", "Un bouton « surprends-moi » avec filtre par système."],
+  ["Doublons et variantes", "Regrouper les régions et révisions d'un même jeu sous une seule vignette."],
+  ["Statistiques", "Jeux par système, taux de jeux scrappés, jeux sans jaquette.", "done", "Réalisé en version 0.8.1 : jeux par système, taux de jeux scrappés, jeux sans jaquette."]]],
+ ["Données", [
+  ["Favoris dans le gamelist.xml", "Option pour que les favoris suivent la collection au lieu de rester dans le navigateur."],
+  ["Export", "CSV ou liste imprimable de la collection."],
+  ["Contrôle d'intégrité", "Détecter les médias manquants, les chemins cassés et les gamelist orphelins."]]],
+ ["Lancement des jeux", [
+  ["Bouton « Jouer »", "Lancer l'émulateur depuis la fiche, avec une commande configurable par système.",
+   "mid", "Techniquement faisable, mais c'est le chantier le plus sensible : le serveur exécuterait des programmes. Il faudrait une liste blanche de commandes, un accès strictement local et aucune ligne de commande venant du navigateur."]]],
+ ["Qualité", [
+  ["Tests automatiques", "Des pages et du serveur, pour éviter les régressions à chaque version."],
+  ["Chargement plus rapide", "Vignettes réduites et chargement différé des images pour les très grosses collections."],
+  ["Accessibilité", "Contrastes, libellés pour lecteurs d'écran, taille de texte réglable."],
+  ["Interface bilingue", "Français et anglais."]]],
+ ["Idées d'Eric", [
+  ["Conteneur Docker", "Embarquer l'application dans un conteneur Docker, avec tous les outils, et les ROM montées en volume.",
+   "ok", "Très faisable : le projet n'utilise que Python et des fichiers statiques. Un Dockerfile léger + un docker-compose (volume roms en lecture seule, volume app/scraper pour scraper.ini et le cache) suffit. Points d'attention : écouter sur 0.0.0.0 dans le conteneur (le mode lecture seule réseau du serveur désactiverait démo et scrap, il faudrait donc un réglage explicite), et ne jamais copier scraper.ini dans l'image. Prévoir un volume en écriture pour le scrap."],
+  ["Boutique officieuse pour Switch hackée", "Rendre la ludothèque compatible avec une Switch 1 modifiée, pour qu'elle serve de boutique et que la console télécharge les ROM.",
+   "no", "Je ne le réaliserai pas : une boutique qui distribue des jeux commerciaux à une console modifiée sert surtout à diffuser des copies non autorisées, et c'est le rôle que cette fonction aurait ici. Ce qui reste possible : afficher les fiches de jeux sur la console via le navigateur, ou servir des homebrew, traductions et sauvegardes personnelles."],
+  ["Envoyer les médias dans Steam", "Avec les médias récupérés par le scraper, les écrire dans Steam pour compléter les jeux ajoutés à la main.",
+   "mid", "Faisable : Steam range les jaquettes des jeux « hors Steam » dans userdata/<id>/config/grid (fichiers nommés d'après l'identifiant du raccourci), et les raccourcis dans shortcuts.vdf. Réserves : Steam doit être fermé pendant l'écriture, le format évolue, et il faut sauvegarder avant. Plus sûr : une fonction d'export, ou une compatibilité avec Steam ROM Manager, avant toute écriture directe."]]]
+];
+const root = document.getElementById("lists");
+for (const [name, items] of GROUPS) {
+  const sec = document.createElement("section"), h = document.createElement("h2"), ul = document.createElement("ul");
+  h.textContent = name; ul.className = "ideas"; sec.append(h, ul);
+  for (const [title, detail, st, remark] of items) {
+    const li = document.createElement("li"), t = document.createElement("div"), d = document.createElement("div");
+    t.className = "title"; t.textContent = title;
+    if (st) { const b = document.createElement("span"); b.className = "badge " + S[st][1]; b.textContent = S[st][0]; t.append(b); }
+    d.textContent = detail; li.append(t, d);
+    if (remark) {
+      const r = document.createElement("div"), l = document.createElement("b"), p = document.createElement("span");
+      r.className = "remark"; l.textContent = "Remarque de Claude"; p.textContent = remark; r.append(l, p); li.append(r);
+    }
+    ul.append(li);
+  }
+  root.append(sec);
+}
+</script>
+<script src="../assets/footer.js"></script>
+<script src="../assets/nav.js"></script>
+</body>
+</html>
