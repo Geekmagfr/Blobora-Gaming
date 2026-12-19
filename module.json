@@ -16,7 +16,7 @@
         "depot": "https://github.com/Geekmagfr/Blobora-Gaming",
         "signaler": "https://github.com/Geekmagfr/Blobora-Gaming/issues"
     },
-    "services_externes": ["Recalbox", "ScreenScraper", "IGDB", "DeepL"],
+    "services_externes": ["Recalbox", "ScreenScraper", "IGDB", "DeepL", "TitleDB"],
     "composants": [
         {
             "nom": "Python",
@@ -29,7 +29,7 @@
             "nom": "requests",
             "licence": "Apache-2.0",
             "url": "https://requests.readthedocs.io/",
-            "usage": "Requêtes vers les services de métadonnées utilisés par le scraper."
+            "usage": "Requêtes vers les services de métadonnées utilisés par le scraper et l’import TitleDB autorisé par le Portal."
         }
     ],
     "effets": ["service_externe"]

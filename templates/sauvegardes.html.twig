@@ -3,11 +3,11 @@
 {% block titre %}{{ t('gaming.navigation.sauvegardes') }} — {{ t('gaming.module.nom') }}{% endblock %}
 
 {% block contenu %}
-<main class="gaming-settings gaming-saves" id="gaming-saves" aria-labelledby="gaming-saves-title">
+<main class="gaming-settings gaming-saves" id="gaming-saves" aria-labelledby="gaming-saves-title" data-csrf="{{ csrf.jeton|default('') }}">
     <p><a href="/gaming">← {{ t('gaming.navigation.ludotheque') }}</a></p>
     <h1 id="gaming-saves-title">{{ t('gaming.navigation.sauvegardes') }}</h1>
     <p>Inventaire en lecture seule des sauvegardes Switch sur les racines locales configurées. Le module ne lit pas les octets des sauvegardes pour les envoyer ailleurs, ne les copie pas et ne les modifie jamais.</p>
-    <div class="actions"><button class="bouton" id="gaming-saves-refresh" type="button">Actualiser l’inventaire</button><span id="gaming-saves-status" role="status" aria-live="polite">Chargement…</span></div>
+    <div class="actions"><button class="bouton" id="gaming-saves-refresh" type="button">Actualiser l’inventaire</button>{% if peut('gaming.configurer') %}<button class="bouton" id="gaming-saves-titledb" type="button" hidden>Compléter les fiches avec TitleDB</button>{% endif %}<span id="gaming-saves-status" role="status" aria-live="polite">Chargement…</span></div>
     <div id="gaming-saves-warnings" role="status"></div>
     <div id="gaming-saves-list" class="gaming-saves-list"></div>
     <dialog id="gaming-save-detail" aria-labelledby="gaming-save-detail-title"></dialog>

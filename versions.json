@@ -2,7 +2,7 @@
     {
         "version": "1.1.0",
         "date": "2026-12-19",
-        "notes": "Ajoute un menu Sauvegardes intégré avec inventaire Switch en lecture seule pour NX2Apple, nxnative et NX Play. Index privé de métadonnées uniquement ; aucun décodeur de progression ni transfert de sauvegarde."
+        "notes": "Ajoute un menu Sauvegardes intégré avec inventaire Switch en lecture seule pour NX2Apple, nxnative et NX Play. Reprend les fiches gamelist, complète via TitleDB et propose le scraping Gaming ; aucun décodeur de progression ni transfert de sauvegarde."
     },
     {
         "version": "1.0.0",

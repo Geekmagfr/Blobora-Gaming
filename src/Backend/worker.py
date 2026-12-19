@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "scraper"))
 import gamelist_edit as gl_edit
 import runner as scrap_runner
+import saves_catalog
 
 
 def fail(message):
@@ -192,6 +193,12 @@ def run(data):
         return start_scrap(root, p, p.get("items") or [])
     if op == "scrap-status":
         return scrap_status(p.get("since", 0))
+    if op == "saves-titledb-lookup":
+        return saves_catalog.lookup(p.get("ids") or [])
+    if op == "saves-titledb-sync":
+        return saves_catalog.synchronize(p.get("ids") or [])
+    if op == "saves-titledb-cover":
+        return saves_catalog.download_cover(p.get("title_id"), p.get("url"))
     if op == "scrap-stop":
         job = state_job()
         pid = job.get("pid")
