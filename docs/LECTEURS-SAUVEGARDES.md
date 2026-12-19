@@ -20,13 +20,19 @@ Les conteneurs de ces lanceurs n’offrent pas de schéma universel de progressi
 
 Le lecteur reconnaît uniquement le Title ID `01007EF00011E000` et les fichiers `game_data.sav` présents directement ou dans les emplacements `0` à `5` des racines configurées. Il vérifie l’en-tête et accepte uniquement une liste explicite de versions BOTW documentées (jusqu’au marqueur `0x471E`), puis ne décode que le champ `PlayReport_PlayTime` (secondes enregistrées dans cet emplacement). Chaque profil et emplacement reconnu est présenté séparément.
 
-Le lecteur n’interprète ni les sauvegardes Wii U en big-endian, ni les versions inconnues, ni l’inventaire, les cœurs, les sanctuaires ou d’autres drapeaux BOTW. Il ne prend en charge aucun autre jeu pour l’instant. Les fichiers sont ouverts en lecture seule avec une taille maximale de 16 Mio ; aucune donnée extraite n’est conservée dans l’index.
+Le lecteur n’interprète ni les sauvegardes Wii U en big-endian, ni les versions inconnues, ni l’inventaire, les cœurs, les sanctuaires ou d’autres drapeaux BOTW. La structure little-endian suit la [documentation ZeldaMods](https://zeldamods.org/wiki/Save_Files) ; le champ de durée est recoupé avec les références communautaires et le dictionnaire de données BOTW. Les fichiers sont ouverts en lecture seule avec une taille maximale de 16 Mio ; aucune donnée extraite n’est conservée dans l’index.
 
-### Candidat pour un premier lecteur de progression : Zelda BOTW et TOTK
+### Lecteur activé : Tears of the Kingdom sur Switch
 
-Le dépôt [Inkapa/zelda-save-editor](https://github.com/Inkapa/zelda-save-editor) contient un moteur Rust `save-engine` qui annonce lire les sauvegardes réelles de Breath of the Wild et Tears of the Kingdom, avec plusieurs données de progression. Le dépôt est sous MIT, mais le produit complet est un éditeur qui peut écrire dans les sauvegardes et n’a qu’une faible adoption publique. Il s’agit d’un candidat de recherche, pas d’une dépendance approuvée ni d’un composant intégré.
+Le lecteur reconnaît uniquement le Title ID `0100F2C0115B6000`, les dossiers `slot_00` à `slot_05` et le fichier `progress.sav`. Il vérifie ensemble la taille et les marqueurs d’en-tête de trois layouts connus (1.0, 1.1.x/1.2.x et 1.4.x), puis lit uniquement le champ `Playtime` identifié par le lecteur de référence. Les versions ou layouts inconnus sont refusés. Le détail du format s’appuie sur les travaux de [Marc Robledo](https://github.com/marcrobledo/savegame-editors), sous licence MIT ; Gaming n’intègre que son propre lecteur en lecture seule et ne reprend pas l’éditeur.
 
-Pour TOTK, le moteur Rust demeure candidat : il faut isoler et auditer son chemin de lecture, confirmer les jeux et versions pris en charge, fixer une version et décider comment fournir un binaire Rust compatible avec le conteneur Portal. Le module ne décode pas encore la progression TOTK.
+Le lecteur affiche uniquement le temps de jeu par emplacement. Il ne décode ni l’inventaire, les quêtes, les objectifs, la position ou les succès. Le format est plus complexe que celui de BOTW et les slots TOTK ne sont pas ordonnés simplement par numéro ; Gaming affiche leurs durées séparément sans prétendre identifier le slot actif.
+
+### Candidat pour étendre la progression Zelda
+
+Le dépôt [Inkapa/zelda-save-editor](https://github.com/Inkapa/zelda-save-editor) contient un moteur Rust `save-engine` qui lit BOTW/TOTK et expose plusieurs données de progression. Le produit complet est un éditeur qui peut écrire dans les sauvegardes ; le module ne l’intègre pas. Il reste candidat à l’audit pour ajouter des champs supplémentaires, pas une dépendance approuvée.
+
+Pour étendre ces lecteurs, il faut garder chaque champ associé à son Title ID, sa version de format et ses règles de décodage vérifiées.
 
 ## Fiche jeu
 
