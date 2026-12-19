@@ -281,7 +281,7 @@ final class GestionnaireSauvegardes
             'file_count' => $stats['files'],
             'size_bytes' => $stats['bytes'],
             'modified_at' => $stats['latest'] ? gmdate(DATE_ATOM, $stats['latest']) : null,
-            'progression_status' => 'not_decoded',
+            'progression_status' => in_array(strtoupper($titre), ['01007EF00011E000', '0100F2C0115B6000'], true) ? 'reader_available' : 'not_decoded',
             'metadata_status' => 'gamelist' === ($jeu['source'] ?? null) ? 'gamelist' : (null !== $jeu ? 'titledb' : ($titleDbDisponible ? 'scrape_suggested' : 'title_db_required')),
             'game' => $jeu,
             'save_data_stored' => false,
