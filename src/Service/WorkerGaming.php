@@ -20,9 +20,15 @@ final class WorkerGaming
      */
     public function appeler(string $operation, string $racineRoms, array $parametres = []): array
     {
-        if (in_array($operation, ['scrap-start', 'scrap-override', 'scrap-test', 'scrap-estimate'], true)
+        $dossierCache = $this->stockage->dossier('gaming', 'runtime/cache', true);
+        $catalogueTitleDb = null === $dossierCache ? '' : $dossierCache.'/titledb-fr.sqlite';
+        $titleDbPerime = '' === $catalogueTitleDb || !is_file($catalogueTitleDb) || filemtime($catalogueTitleDb) < time() - 7 * 24 * 60 * 60;
+        $serviceExterne = in_array($operation, ['scrap-start', 'scrap-override', 'scrap-test', 'scrap-estimate'], true)
+            || ('saves-titledb-sync' === $operation && $titleDbPerime)
+            || 'saves-titledb-cover' === $operation;
+        if ($serviceExterne
             && !$this->garde->autorise(Effet::ServiceExterne)) {
-            throw new RuntimeException('Le scraping externe est désactivé par la politique d’effets de cet environnement Portal.');
+            throw new RuntimeException('Les services externes sont désactivés par la politique d’effets de cet environnement Portal.');
         }
         $python = $this->python();
         $runtime = $this->stockage->dossier('gaming', 'runtime', true);
