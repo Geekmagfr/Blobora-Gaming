@@ -68,6 +68,81 @@ final class BibliothequeLocale
         return ['ok' => true, 'systems' => $systemes];
     }
 
+    /** @return array<string, mixed>|null */
+    public function jeuParTitleId(string $titleId): ?array
+    {
+        $titleId = strtoupper(trim($titleId));
+        if (!preg_match('/^[0-9A-F]{16}$/', $titleId) || '' === $this->reglages->racineRoms()) {
+            return null;
+        }
+        try {
+            $racine = $this->racine();
+        } catch (RuntimeException) {
+            return null;
+        }
+        $matches = [];
+        foreach (new \DirectoryIterator($racine) as $systeme) {
+            if (!$systeme->isDir() || $systeme->isDot() || str_starts_with($systeme->getFilename(), '.') || $systeme->isLink()) {
+                continue;
+            }
+            $dossier = $systeme->getPathname();
+            $cheminGamelist = $dossier.'/gamelist.xml';
+            if (!is_file($cheminGamelist) || is_link($cheminGamelist) || !is_readable($cheminGamelist)) {
+                continue;
+            }
+            $ancien = libxml_use_internal_errors(true);
+            $xml = @simplexml_load_file($cheminGamelist, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+            libxml_clear_errors();
+            libxml_use_internal_errors($ancien);
+            if (false === $xml) {
+                continue;
+            }
+            foreach ($xml->game as $jeu) {
+                $ids = [strtoupper(trim((string) ($jeu->id ?? ''))), strtoupper(trim((string) ($jeu->titleid ?? ''))), strtoupper(trim((string) ($jeu->title_id ?? '')))];
+                if (!in_array($titleId, $ids, true)) {
+                    continue;
+                }
+                $image = '';
+                foreach (['box', 'boxart', 'image', 'thumbnail'] as $champImage) {
+                    $image = $mediaPath = trim((string) ($jeu->{$champImage} ?? ''));
+                    if ('' !== $mediaPath) {
+                        break;
+                    }
+                }
+                $matches[] = [
+                    'source' => 'gamelist',
+                    'name' => trim((string) ($jeu->name ?? '')),
+                    'description' => trim((string) ($jeu->desc ?? '')),
+                    'developer' => trim((string) ($jeu->developer ?? '')),
+                    'publisher' => trim((string) ($jeu->publisher ?? '')),
+                    'releasedate' => trim((string) ($jeu->releasedate ?? '')),
+                    'genre' => trim((string) ($jeu->genre ?? '')),
+                    'players' => trim((string) ($jeu->players ?? '')),
+                    'rating' => trim((string) ($jeu->rating ?? '')),
+                    'cover' => $this->urlMediaGamelist($systeme->getFilename(), $image),
+                    'system' => $systeme->getFilename(),
+                    'path' => trim((string) ($jeu->path ?? '')),
+                ];
+            }
+        }
+
+        return 1 === count($matches) ? $matches[0] : null;
+    }
+
+    private function urlMediaGamelist(string $systeme, string $chemin): string
+    {
+        $chemin = str_replace('\\', '/', $chemin);
+        if ('' === $chemin || str_starts_with($chemin, '/') || str_contains($chemin, "\0") || preg_match('~(?:^|/)\.\.(?:/|$)~', $chemin)) {
+            return '';
+        }
+        $chemin = preg_replace('~^(?:\./)+~', '', $chemin) ?? $chemin;
+        if (!str_starts_with($chemin, 'media/')) {
+            return '';
+        }
+
+        return '/gaming/api/local/file?'.http_build_query(['system' => $systeme, 'path' => $chemin]);
+    }
+
     /** @return array{contenu: string, type: string} */
     public function fichier(string $systeme, string $relatif): array
     {
