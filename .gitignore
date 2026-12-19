@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.bak
+*.log
+.scraper-*.tmp
+scrap-job.json
+scrap-command.json

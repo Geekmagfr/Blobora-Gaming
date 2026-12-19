@@ -1,0 +1,36 @@
+{
+    "id": "gaming",
+    "version": "1.0.0",
+    "nom": "gaming.module.nom",
+    "description": "gaming.module.description",
+    "icone": "icone.svg",
+    "auteur": {
+        "nom": "Eric Fourchon",
+        "url": "https://geekmag.fr"
+    },
+    "licence": "AGPL-3.0-or-later",
+    "noyau": ">=1.27 <2",
+    "contrat": 1,
+    "espace_de_noms": "Geekmagfr\\BloboraGaming\\",
+    "liens": {
+        "depot": "https://github.com/Geekmagfr/Blobora-Gaming",
+        "signaler": "https://github.com/Geekmagfr/Blobora-Gaming/issues"
+    },
+    "services_externes": ["Recalbox", "ScreenScraper", "IGDB", "DeepL"],
+    "composants": [
+        {
+            "nom": "Python",
+            "version": ">=3.9",
+            "licence": "PSF-2.0",
+            "url": "https://www.python.org/",
+            "usage": "Worker local pour le scraping et l’édition des gamelists ; aucun serveur HTTP n’est démarré."
+        },
+        {
+            "nom": "requests",
+            "licence": "Apache-2.0",
+            "url": "https://requests.readthedocs.io/",
+            "usage": "Requêtes vers les services de métadonnées utilisés par le scraper."
+        }
+    ],
+    "effets": ["service_externe"]
+}

@@ -1,0 +1,80 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ t('gaming.navigation.reglages') }} — {{ t('gaming.module.nom') }}{% endblock %}
+
+{% block contenu %}
+<section class="gaming-settings" aria-labelledby="gaming-settings-title" data-csrf="{{ csrf.jeton }}">
+    <p><a href="/gaming">← {{ t('gaming.navigation.ludotheque') }}</a></p>
+    <h1 id="gaming-settings-title">{{ t('gaming.navigation.reglages') }}</h1>
+    <p>{{ t('gaming.reglages.introduction') }}</p>
+    {% if erreurs %}<div class="erreurs" role="alert">{% for message in erreurs %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+    <form method="post" action="/admin/gaming">
+        <input type="hidden" name="{{ csrf.champ }}" value="{{ csrf.jeton }}">
+        <label for="gaming-source">{{ t('gaming.reglages.source') }}</label>
+        <select id="gaming-source" name="source">
+            <option value="local"{% if source == 'local' %} selected{% endif %}>{{ t('gaming.reglages.source_locale') }}</option>
+            <option value="recalbox"{% if source == 'recalbox' %} selected{% endif %}>{{ t('gaming.reglages.source_recalbox') }}</option>
+        </select>
+        <label for="gaming-recalbox-host">{{ t('gaming.reglages.recalbox') }}</label>
+        <input id="gaming-recalbox-host" name="hote" value="{{ hote }}" maxlength="253" autocomplete="off" placeholder="recalbox.local ou 192.168.1.50">
+        <p>{{ t('gaming.reglages.recalbox_aide') }}</p>
+        <label for="gaming-roms-root">{{ t('gaming.reglages.racine_roms') }}</label>
+        <input id="gaming-roms-root" name="racine_roms" value="{{ racine_roms }}" maxlength="1000" autocomplete="off" placeholder="/mnt/recalbox/share/roms">
+        <p>{{ t('gaming.reglages.racine_roms_aide') }}</p>
+        <label><input type="checkbox" name="edition" value="1"{% if edition %} checked{% endif %}> {{ t('gaming.reglages.edition') }}</label>
+        <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer') }}</button>
+    </form>
+    <section id="editsec" aria-labelledby="gaming-edit-title">
+        <h2 id="gaming-edit-title">{{ t('gaming.reglages.edition_titre') }}</h2>
+        <p>{{ t('gaming.reglages.edition_aide') }}</p>
+    </section>
+    <section id="scrap" aria-labelledby="gaming-scrap-title">
+        <h2 id="gaming-scrap-title">{{ t('gaming.reglages.scrap_titre') }}</h2>
+        <p>{{ t('gaming.reglages.scrap_aide') }}</p>
+        <form id="gaming-scrap-form">
+            <label for="gaming-ss-user">Compte ScreenScraper</label><input id="gaming-ss-user" autocomplete="username">
+            <label for="gaming-ss-pass">Mot de passe ScreenScraper</label><input id="gaming-ss-pass" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.password"> Effacer</label>
+            <label for="gaming-ss-devid">ID développeur ScreenScraper</label><input id="gaming-ss-devid" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devid"> Effacer</label>
+            <label for="gaming-ss-devpassword">Clé développeur ScreenScraper</label><input id="gaming-ss-devpassword" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devpassword"> Effacer</label>
+            <label for="gaming-igdb-id">Client ID IGDB</label><input id="gaming-igdb-id" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_id"> Effacer</label>
+            <label for="gaming-igdb-secret">Client secret IGDB</label><input id="gaming-igdb-secret" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_secret"> Effacer</label>
+            <label for="gaming-deepl">Clé DeepL (facultative)</label><input id="gaming-deepl" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="traduction.deepl_key"> Effacer</label>
+            <label for="gaming-translator">Traduction des descriptions</label>
+            <select id="gaming-translator"><option value="auto">Automatique</option><option value="deepl">DeepL</option><option value="argos">Argos</option><option value="aucune">Aucune</option></select>
+            <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer_scrap') }}</button>
+        </form>
+        <div class="actions" aria-label="Tester les services">
+            <button class="bouton" type="button" data-test="screenscraper">Tester ScreenScraper</button>
+            <button class="bouton" type="button" data-test="igdb">Tester IGDB</button>
+            <button class="bouton" type="button" data-test="deepl">Tester DeepL</button>
+        </div>
+        <p id="gaming-scrap-message" role="status" aria-live="polite"></p>
+    </section>
+    <section id="scrap-selection" aria-labelledby="gaming-scrap-options-title">
+        <h2 id="gaming-scrap-options-title">Options du scraping</h2>
+        <p>Le scraping écrit les gamelists et les médias dans le partage ROM monté sur Portal et interroge les services configurés. Commencez par un petit nombre de systèmes pour contrôler les quotas.</p>
+        <div class="actions"><button class="bouton" type="button" id="gaming-scrap-all">Tout cocher</button><button class="bouton" type="button" id="gaming-scrap-none">Tout décocher</button></div>
+        <div id="gaming-scrap-systems" class="gaming-scrap-systems" aria-label="Systèmes à scraper"></div>
+        <label for="gaming-hash-max">Taille maximale du calcul d’empreintes (Mo)</label><input id="gaming-hash-max" type="number" min="-1" step="1" value="512">
+        <label><input id="gaming-keep-existing" type="checkbox"> Conserver le gamelist existant au lieu de le remplacer (écrit new.gamelist.xml)</label>
+        <label><input id="gaming-new-only" type="checkbox"> Nouveaux jeux seulement (incrémental)</label>
+        <label><input id="gaming-refresh" type="checkbox"> Ignorer le cache et tout réinterroger</label>
+        <div class="actions">
+            <button class="bouton" id="gaming-scrap-estimate" type="button">Estimer les appels et la durée</button>
+            <button class="bouton" id="gaming-scrap-start" type="button">Lancer le scraping sélectionné</button>
+            <button class="bouton" id="gaming-scrap-stop" type="button" disabled>Arrêter</button>
+        </div>
+        <div id="gaming-scrap-estimate-result" aria-live="polite"></div>
+        <progress id="gaming-scrap-progress" max="100" value="0"></progress>
+        <pre id="gaming-scrap-log" aria-live="off"></pre>
+    </section>
+    <section id="scrap-unmatched" aria-labelledby="gaming-unmatched-title">
+        <h2 id="gaming-unmatched-title">Jeux non reconnus</h2>
+        <p>Saisissez un identifiant ScreenScraper ou IGDB. Ces identifiants manuels seront utilisés à la place de la recherche automatique.</p>
+        <div class="actions"><button class="bouton" id="gaming-unmatched-refresh" type="button">Actualiser</button><button class="bouton" id="gaming-unmatched-apply" type="button" disabled>Re-scrapper avec les identifiants</button></div>
+        <div id="gaming-unmatched-list"></div>
+    </section>
+</section>
+<link rel="stylesheet" href="/gaming/assets/app.css">
+<script src="/gaming/assets/settings.js" defer></script>
+{% endblock %}
