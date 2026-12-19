@@ -18,7 +18,7 @@ Les conteneurs de ces lanceurs n’offrent pas de schéma universel de progressi
 
 ### Lecteur activé : Breath of the Wild sur Switch
 
-Le lecteur reconnaît uniquement le Title ID `01007EF00011E000` et les fichiers `game_data.sav` présents directement ou dans les emplacements `0` à `5` des racines configurées. Il accepte les versions BOTW documentées jusqu’à `1.6.x`, vérifie l’en-tête et la structure, puis ne décode que le champ `PlayReport_PlayTime` (secondes enregistrées dans cet emplacement). Chaque profil et emplacement reconnu est présenté séparément.
+Le lecteur reconnaît uniquement le Title ID `01007EF00011E000` et les fichiers `game_data.sav` présents directement ou dans les emplacements `0` à `5` des racines configurées. Il vérifie l’en-tête et accepte uniquement une liste explicite de versions BOTW documentées (jusqu’au marqueur `0x471E`), puis ne décode que le champ `PlayReport_PlayTime` (secondes enregistrées dans cet emplacement). Chaque profil et emplacement reconnu est présenté séparément.
 
 Le lecteur n’interprète ni les sauvegardes Wii U en big-endian, ni les versions inconnues, ni l’inventaire, les cœurs, les sanctuaires ou d’autres drapeaux BOTW. Il ne prend en charge aucun autre jeu pour l’instant. Les fichiers sont ouverts en lecture seule avec une taille maximale de 16 Mio ; aucune donnée extraite n’est conservée dans l’index.
 
