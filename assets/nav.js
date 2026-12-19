@@ -6,7 +6,7 @@
 //             (manette « standard » : Xbox, PlayStation, 8BitDo, Switch Pro… ; appuyez sur un bouton pour la réveiller)
 //
 // Le déplacement est « spatial » : on va vers l'élément le plus proche dans la direction demandée.
-// Une page peut indiquer où mène « retour » avec <body data-back="../../index.html">.
+// Une page peut fournir un point de retour adapté à son intégration dans Portal.
 (function () {
   "use strict";
 

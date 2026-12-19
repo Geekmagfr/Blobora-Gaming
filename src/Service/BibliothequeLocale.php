@@ -65,7 +65,7 @@ final class BibliothequeLocale
             }
         }
 
-        return ['ok' => true, 'demo' => false, 'systems' => $systemes];
+        return ['ok' => true, 'systems' => $systemes];
     }
 
     /** @return array{contenu: string, type: string} */

@@ -102,7 +102,7 @@ final class RecalboxClient
             }
         }
 
-        return ['ok' => true, 'remote' => true, 'demo' => false, 'systems' => $avecJeux, 'at' => time()];
+        return ['ok' => true, 'remote' => true, 'systems' => $avecJeux, 'at' => time()];
     }
 
     /** @return array<string, mixed> */

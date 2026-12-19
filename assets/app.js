@@ -143,7 +143,6 @@ async function load() {
     $("#grid").replaceChildren(el("div", { class: "empty" }, "Impossible de lire la bibliothèque via Portal. Vérifiez la configuration et l’accès à la Recalbox."));
     return;
   }
-  state.demo = !!lib.demo;
   state.remote = !!lib.remote;
   state.bases = Object.fromEntries(lib.systems.map(s => [s.id, s.base]));
   state.edit = !!(state.settings && state.settings.edit && appRoot.dataset.configurable === "1");
@@ -170,6 +169,7 @@ async function load() {
   syncUI();
   startCouchIfAsked();
   applyView();
+  if (prefs.view === "couch") { appRoot.classList.add("nav-active"); focusCard(); }
   openFromHash();
   initEdit();
 }
@@ -574,7 +574,7 @@ async function rescrapeGame(g) {
   let opt = null; try { opt = await fetch("/gaming/api/scrap/options").then(r => r.json()); } catch (e) {}
   const cfg = (opt && opt.config) || {};
   const manual = await manualOf(g);
-  const msg = el("div", { class: "emsg", role: "status" }), log = el("div", { class: "demo-log", "aria-hidden": "true" }), bar = el("progress", { max: 100, value: 0, style: "width:100%", hidden: "" });
+  const msg = el("div", { class: "emsg", role: "status" }), log = el("div", { class: "scrap-progress-log", "aria-hidden": "true" }), bar = el("progress", { max: 100, value: 0, style: "width:100%", hidden: "" });
   const overwrite = el("input", { type: "checkbox", id: "rs-over" });
   const ssId = el("input", { type: "text", inputmode: "numeric", id: "rs-ss", placeholder: "facultatif", maxlength: 10 });
   const igId = el("input", { type: "text", inputmode: "numeric", id: "rs-ig", placeholder: "facultatif", maxlength: 10 });

@@ -70,7 +70,6 @@ final class GamingController extends ControleurAbstrait
     {
         return $this->privee(Response::json([
             'ok' => true,
-            'demo' => false,
             'edit' => $this->reglages->editionActive() && 'local' === $this->reglages->source()
                 && '' !== $this->reglages->racineRoms() && is_writable($this->reglages->racineRoms()),
             'source' => $this->reglages->source(),
