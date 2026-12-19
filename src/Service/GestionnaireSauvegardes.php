@@ -63,11 +63,17 @@ final class GestionnaireSauvegardes
         }
         foreach ($entrees as $entree) {
             $jeu = $this->bibliotheque->jeuParTitleId($entree['title_id']) ?? ($titleDb[$entree['title_id']] ?? null);
-            $items[] = $this->resume($entree['format'], $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], is_array($jeu) ? $jeu : null, $titleDbDisponible);
+            $item = $this->resume($entree['format'], $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], is_array($jeu) ? $jeu : null, $titleDbDisponible);
+            $item['_reader_paths'] = $entree['scan_paths'];
+            $items[] = $item;
         }
         usort($items, static fn (array $a, array $b): int => strcasecmp((string) $a['title_id'], (string) $b['title_id']));
         $resultat = ['ok' => true, 'items' => $items, 'scanned_at' => gmdate(DATE_ATOM), 'warnings' => $warnings];
         $this->enregistrerIndex($resultat);
+        foreach ($resultat['items'] as &$item) {
+            unset($item['_reader_paths']);
+        }
+        unset($item);
 
         return $resultat;
     }
@@ -88,11 +94,44 @@ final class GestionnaireSauvegardes
         }
         foreach ($index['items'] as $item) {
             if (is_array($item) && hash_equals((string) ($item['id'] ?? ''), $reference)) {
+                    unset($item['_reader_paths']);
                 return $item;
             }
         }
 
         return null;
+    }
+
+    /** @return array<string, mixed> */
+    public function lireProgression(string $reference): array
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $reference)) {
+            return ['ok' => true, 'status' => 'not_decoded', 'fields' => [], 'slots' => []];
+        }
+        $chemin = $this->cheminIndex();
+        if (null === $chemin || !is_file($chemin)) {
+            return ['ok' => true, 'status' => 'not_decoded', 'fields' => [], 'slots' => []];
+        }
+        $index = json_decode((string) file_get_contents($chemin), true);
+        if (!is_array($index) || !is_array($index['items'] ?? null)) {
+            return ['ok' => true, 'status' => 'not_decoded', 'fields' => [], 'slots' => []];
+        }
+        foreach ($index['items'] as $item) {
+            if (!is_array($item) || !hash_equals((string) ($item['id'] ?? ''), $reference)) {
+                continue;
+            }
+            $paths = array_values(array_filter($item['_reader_paths'] ?? [], 'is_string'));
+            if ([] === $paths) {
+                return ['ok' => true, 'status' => 'not_decoded', 'fields' => [], 'slots' => []];
+            }
+
+            return $this->worker->appeler('saves-read-progress', '', [
+                'title_id' => $item['title_id'] ?? '',
+                'paths' => $paths,
+            ]);
+        }
+
+        return ['ok' => true, 'status' => 'not_decoded', 'fields' => [], 'slots' => []];
     }
 
     /** @return array<string, mixed> */
