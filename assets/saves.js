@@ -147,14 +147,16 @@
       if (!response.ok || !result.ok) throw new Error(result.error || 'Lecture de progression indisponible.');
       progression.replaceChildren();
       if (result.status === 'decoded' && Array.isArray(result.slots) && result.slots.length) {
-        progression.append(node('p', 'BOTW Switch · lecture seule. La durée provient du champ propre à ce jeu et à ce format.'));
+        progression.append(node('p', `${result.game_label || 'Jeu'} · lecture seule. La durée provient du champ propre à ce jeu et à ce format.`));
+        const timeLabel = result.fields?.find(field => field.key === 'play_time_seconds')?.label || 'Temps de jeu dans cet emplacement';
         for (const slot of result.slots) {
           const entry = node('article', null, 'gaming-save-slot');
           entry.append(node('h4', `Emplacement ${slot.slot}`));
           const seconds = Math.max(0, Number(slot.play_time_seconds) || 0);
           const hours = Math.floor(seconds / 3600);
           const minutes = Math.floor((seconds % 3600) / 60);
-          entry.append(node('p', `Temps de jeu dans cet emplacement : ${hours} h ${minutes} min`));
+          entry.append(node('p', `${timeLabel} : ${hours} h ${minutes} min`));
+          if (slot.save_version) entry.append(node('p', `Version du fichier reconnue : ${slot.save_version}`));
           entry.append(node('p', `Fichier modifié : ${date(Number(slot.modified_at) * 1000)}`));
           progression.append(entry);
         }
