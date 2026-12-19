@@ -13,6 +13,7 @@ use Blobora\Core\Service\StockageModuleService;
 use Geekmagfr\BloboraGaming\Service\RecalboxClient;
 use Geekmagfr\BloboraGaming\Service\BibliothequeLocale;
 use Geekmagfr\BloboraGaming\Service\ReglagesGaming;
+use Geekmagfr\BloboraGaming\Service\GestionnaireSauvegardes;
 use Geekmagfr\BloboraGaming\Service\WorkerGaming;
 use JsonException;
 use RuntimeException;
@@ -26,6 +27,7 @@ final class GamingController extends ControleurAbstrait
         private readonly BibliothequeLocale $locale,
         private readonly WorkerGaming $worker,
         private readonly StockageModuleService $stockage,
+        private readonly GestionnaireSauvegardes $sauvegardes,
     ) {
     }
 
@@ -46,6 +48,33 @@ final class GamingController extends ControleurAbstrait
         ], $requete);
     }
 
+    public function sauvegardes(Request $requete): Response
+    {
+        return $this->vues->reponse('@gaming/sauvegardes.html.twig', [], $requete);
+    }
+
+    public function apiSauvegardes(Request $requete): Response
+    {
+        try {
+            return $this->privee(Response::json($this->sauvegardes->inventorier()));
+        } catch (RuntimeException $e) {
+            return $this->erreurApi($e->getMessage(), 503);
+        }
+    }
+
+    public function apiDetailSauvegarde(Request $requete): Response
+    {
+        $reference = $requete->query('id', '');
+        if (!is_string($reference)) {
+            return $this->erreurApi('Référence de sauvegarde invalide.', 400);
+        }
+        $detail = $this->sauvegardes->detail($reference);
+
+        return null === $detail
+            ? $this->erreurApi('Cette sauvegarde n’est plus dans l’inventaire. Actualisez la page.', 404)
+            : $this->privee(Response::json(['ok' => true, 'item' => $detail]));
+    }
+
     public function javascript(Request $requete): Response
     {
         return $this->asset('app.js', 'text/javascript; charset=utf-8');
@@ -54,6 +83,11 @@ final class GamingController extends ControleurAbstrait
     public function javascriptNavigation(Request $requete): Response
     {
         return $this->asset('nav.js', 'text/javascript; charset=utf-8');
+    }
+
+    public function javascriptSauvegardes(Request $requete): Response
+    {
+        return $this->asset('saves.js', 'text/javascript; charset=utf-8');
     }
 
     public function feuilleStyle(Request $requete): Response
@@ -376,6 +410,11 @@ final class GamingController extends ControleurAbstrait
         $racine = $requete->post('racine_roms');
         $racine = is_string($racine) ? $racine : '';
         $edition = '1' === $requete->post('edition');
+        $racinesSauvegardes = [];
+        foreach (['nx2apple', 'nxnative', 'nxplay'] as $format) {
+            $valeur = $requete->post('saves_'.$format, '');
+            $racinesSauvegardes[$format] = is_string($valeur) ? $valeur : '';
+        }
         $source = $requete->post('source');
         $source = is_string($source) ? $source : '';
         $erreurs = in_array($source, ['local', 'recalbox'], true)
@@ -384,22 +423,26 @@ final class GamingController extends ControleurAbstrait
             $erreurs = $this->reglages->enregistrer($hote, $racine, $edition, $this->utilisateur($requete));
         }
         if ([] === $erreurs) {
+            $erreurs = $this->reglages->enregistrerRacinesSauvegardes($racinesSauvegardes, $this->utilisateur($requete));
+        }
+        if ([] === $erreurs) {
             $this->reglages->enregistrerSource($source, $this->utilisateur($requete));
         }
 
         return [] === $erreurs
             ? $this->rediriger($requete, '/admin/gaming', 'gaming.messages.enregistre')
-            : $this->pageReglages($requete, $erreurs, 422, $hote, $racine, $edition);
+            : $this->pageReglages($requete, $erreurs, 422, $hote, $racine, $edition, $racinesSauvegardes);
     }
 
     /** @param array<string, string> $erreurs */
-    private function pageReglages(Request $requete, array $erreurs, int $statut, ?string $hote = null, ?string $racine = null, ?bool $edition = null): Response
+    private function pageReglages(Request $requete, array $erreurs, int $statut, ?string $hote = null, ?string $racine = null, ?bool $edition = null, ?array $racinesSauvegardes = null): Response
     {
         return $this->vues->reponse('@gaming/reglages.html.twig', [
             'hote' => $hote ?? $this->reglages->hote(),
             'racine_roms' => $racine ?? $this->reglages->racineRoms(),
             'edition' => $edition ?? $this->reglages->editionActive(),
             'source' => $this->reglages->source(),
+            'racines_sauvegardes' => $racinesSauvegardes ?? $this->reglages->racinesSauvegardes(),
             'erreurs' => $erreurs,
         ], $requete, $statut);
     }
