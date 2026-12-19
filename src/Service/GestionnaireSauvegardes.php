@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Geekmagfr\BloboraGaming\Service;
+
+use Blobora\Core\Service\StockageModuleService;
+use RuntimeException;
+
+/** Inventaire de métadonnées des sauvegardes Switch, sans copie ni modification des sources. */
+final class GestionnaireSauvegardes
+{
+    private const FORMATS = ['nx2apple' => 'NX2Apple', 'nxnative' => 'nxnative', 'nxplay' => 'NX Play'];
+
+    public function __construct(private readonly ReglagesGaming $reglages, private readonly StockageModuleService $stockage)
+    {
+    }
+
+    /** @return array{ok: bool, items: list<array<string, mixed>>, scanned_at: string, warnings: list<string>} */
+    public function inventorier(): array
+    {
+        $items = [];
+        $warnings = [];
+        foreach ($this->reglages->racinesSauvegardes() as $format => $racine) {
+            if (!isset(self::FORMATS[$format])) {
+                continue;
+            }
+            $reel = realpath($racine);
+            if (false === $reel || !is_dir($reel) || !is_readable($reel)) {
+                $warnings[] = self::FORMATS[$format].' : racine absente ou inaccessible.';
+                continue;
+            }
+            try {
+                foreach ($this->repertoiresSauvegarde($format, $reel) as $entree) {
+                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles']);
+                }
+            } catch (RuntimeException $e) {
+                $warnings[] = self::FORMATS[$format].' : '.$e->getMessage();
+            }
+        }
+        usort($items, static fn (array $a, array $b): int => strcasecmp((string) $a['title_id'], (string) $b['title_id']));
+        $resultat = ['ok' => true, 'items' => $items, 'scanned_at' => gmdate(DATE_ATOM), 'warnings' => $warnings];
+        $this->enregistrerIndex($resultat);
+
+        return $resultat;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function detail(string $reference): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $reference)) {
+            return null;
+        }
+        $chemin = $this->cheminIndex();
+        if (null === $chemin || !is_file($chemin)) {
+            return null;
+        }
+        $index = json_decode((string) file_get_contents($chemin), true);
+        if (!is_array($index) || !is_array($index['items'] ?? null)) {
+            return null;
+        }
+        foreach ($index['items'] as $item) {
+            if (is_array($item) && hash_equals((string) ($item['id'] ?? ''), $reference)) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{title_id: string, save_path: string, profiles: list<string>}> */
+    private function repertoiresSauvegarde(string $format, string $racine): array
+    {
+        $resultat = [];
+        if ('nx2apple' === $format) {
+            $base = basename($racine);
+            if ('save' === $base) {
+                $titre = basename(dirname($racine));
+                if (preg_match('/^[0-9a-f]{16}$/i', $titre) && $this->dossierReel($racine)) {
+                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $racine, 'profiles' => ['Principal']];
+                } else {
+                    foreach ($this->enfants(dirname($racine)) as $nom => $chemin) {
+                        if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
+                            $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal']];
+                        }
+                    }
+                }
+            } elseif (is_dir($racine.'/save')) {
+                $this->ajouterDossiersTitre($resultat, $racine.'/save');
+            } else {
+                foreach ($this->enfants($racine) as $nom => $chemin) {
+                    if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
+                        $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal']];
+                    }
+                }
+            }
+        } elseif ('nxnative' === $format) {
+            if (preg_match('/^[0-9a-f]{16}$/i', basename($racine))) {
+                $this->ajouterDossierNxnative($resultat, basename($racine), $racine);
+            } else {
+                foreach ($this->enfants($racine) as $nom => $chemin) {
+                    if (preg_match('/^[0-9a-f]{16}$/i', $nom) && is_dir($chemin)) {
+                        $this->ajouterDossierNxnative($resultat, $nom, $chemin);
+                    }
+                }
+            }
+        } else {
+            $candidats = [];
+            if (preg_match('/^([0-9a-f]{16})_build$/i', basename($racine), $match)) {
+                $candidats[$match[1]] = $racine;
+            } else {
+                foreach ($this->enfants($racine) as $nom => $chemin) {
+                    if (preg_match('/^([0-9a-f]{16})_build$/i', $nom, $match) && is_dir($chemin)) {
+                        $candidats[$match[1]] = $chemin;
+                    }
+                }
+            }
+            foreach ($candidats as $titre => $build) {
+                $save = $build.'/run/save';
+                if ($this->dossierReel($save)) {
+                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $save, 'profiles' => ['Principal']];
+                }
+            }
+        }
+
+        return $resultat;
+    }
+
+    /** @param list<array{title_id: string, save_path: string, profiles: list<string>}> $resultat */
+    private function ajouterDossiersTitre(array &$resultat, string $saveRoot): void
+    {
+        foreach ($this->enfants($saveRoot) as $titre => $chemin) {
+            if (preg_match('/^[0-9a-f]{16}$/i', $titre) && is_dir($chemin) && !$this->estLien($chemin)) {
+                $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $chemin, 'profiles' => ['Principal']];
+            }
+        }
+    }
+
+    /** @param list<array{title_id: string, save_path: string, profiles: list<string>}> $resultat */
+    private function ajouterDossierNxnative(array &$resultat, string $titre, string $dossierTitre): void
+    {
+        $profils = [];
+        foreach (['save' => 'Utilisateur 1', 'save_user2' => 'Utilisateur 2', 'save_user3' => 'Utilisateur 3', 'save_user4' => 'Utilisateur 4', 'save_user5' => 'Utilisateur 5', 'save_user6' => 'Utilisateur 6', 'save_user7' => 'Utilisateur 7', 'save_user8' => 'Utilisateur 8'] as $nom => $libelle) {
+            if ($this->dossierReel($dossierTitre.'/'.$nom)) {
+                $profils[] = $libelle;
+            }
+        }
+        if ([] !== $profils) {
+            $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $dossierTitre, 'profiles' => $profils];
+        }
+    }
+
+    /** @return array<string, string> */
+    private function enfants(string $dossier): array
+    {
+        $resultat = [];
+        $noms = @scandir($dossier);
+        if (false === $noms) {
+            throw new RuntimeException('impossible de lire le dossier configuré.');
+        }
+        foreach ($noms as $nom) {
+            if ('.' === $nom || '..' === $nom) {
+                continue;
+            }
+            $chemin = $dossier.'/'.$nom;
+            if (!$this->estLien($chemin)) {
+                $resultat[$nom] = $chemin;
+            }
+        }
+
+        return $resultat;
+    }
+
+    /** @param list<string> $profils @return array<string, mixed> */
+    private function resume(string $format, string $titre, string $dossier, array $profils): array
+    {
+        $stats = ['files' => 0, 'bytes' => 0, 'latest' => null];
+        $this->mesurer($dossier, 0, $stats);
+        $id = hash('sha256', $format.'|'.$titre.'|'.$dossier);
+
+        return [
+            'id' => $id,
+            'format' => self::FORMATS[$format],
+            'title_id' => $titre,
+            'profiles' => $profils,
+            'file_count' => $stats['files'],
+            'size_bytes' => $stats['bytes'],
+            'modified_at' => $stats['latest'] ? gmdate(DATE_ATOM, $stats['latest']) : null,
+            'progression_status' => 'not_decoded',
+            'game' => null,
+            'save_data_stored' => false,
+        ];
+    }
+
+    /** @param array{files: int, bytes: int, latest: ?int} $stats */
+    private function mesurer(string $dossier, int $profondeur, array &$stats): void
+    {
+        if ($profondeur > 6 || $stats['files'] >= 20000) {
+            return;
+        }
+        foreach ($this->enfants($dossier) as $chemin) {
+            if (is_dir($chemin)) {
+                $this->mesurer($chemin, $profondeur + 1, $stats);
+            } elseif (is_file($chemin)) {
+                ++$stats['files'];
+                $taille = @filesize($chemin);
+                $date = @filemtime($chemin);
+                if (false !== $taille) {
+                    $stats['bytes'] += $taille;
+                }
+                if (false !== $date && (null === $stats['latest'] || $date > $stats['latest'])) {
+                    $stats['latest'] = $date;
+                }
+            }
+            if ($stats['files'] >= 20000) {
+                return;
+            }
+        }
+    }
+
+    private function dossierReel(string $chemin): bool
+    {
+        return is_dir($chemin) && !$this->estLien($chemin) && is_readable($chemin);
+    }
+
+    private function estLien(string $chemin): bool
+    {
+        return is_link($chemin);
+    }
+
+    /** @param array<string, mixed> $index */
+    private function enregistrerIndex(array $index): void
+    {
+        $chemin = $this->cheminIndex(true);
+        if (null === $chemin) {
+            throw new RuntimeException('Le stockage privé de l’inventaire est indisponible.');
+        }
+        $json = json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $temp = $chemin.'.'.bin2hex(random_bytes(6)).'.tmp';
+        if (false === file_put_contents($temp, $json, LOCK_EX)) {
+            @unlink($temp);
+            throw new RuntimeException('Impossible d’enregistrer l’index privé des sauvegardes.');
+        }
+        @chmod($temp, 0600);
+        if (!rename($temp, $chemin)) {
+            @unlink($temp);
+            throw new RuntimeException('Impossible d’enregistrer l’index privé des sauvegardes.');
+        }
+    }
+
+    private function cheminIndex(bool $creer = false): ?string
+    {
+        $dossier = $this->stockage->dossier('gaming', 'saves', $creer);
+
+        return null === $dossier ? null : $dossier.'/index.json';
+    }
+}
