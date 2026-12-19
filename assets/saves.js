@@ -148,14 +148,30 @@
       progression.replaceChildren();
       if (result.status === 'decoded' && Array.isArray(result.slots) && result.slots.length) {
         progression.append(node('p', `${result.game_label || 'Jeu'} · lecture seule. La durée provient du champ propre à ce jeu et à ce format.`));
-        const timeLabel = result.fields?.find(field => field.key === 'play_time_seconds')?.label || 'Temps de jeu dans cet emplacement';
         for (const slot of result.slots) {
           const entry = node('article', null, 'gaming-save-slot');
           entry.append(node('h4', `Emplacement ${slot.slot}`));
-          const seconds = Math.max(0, Number(slot.play_time_seconds) || 0);
-          const hours = Math.floor(seconds / 3600);
-          const minutes = Math.floor((seconds % 3600) / 60);
-          entry.append(node('p', `${timeLabel} : ${hours} h ${minutes} min`));
+          const values = slot.values || { play_time_seconds: slot.play_time_seconds };
+          for (const field of result.fields || []) {
+            const value = values[field.key];
+            if (value === undefined || value === null) continue;
+            if (field.display === 'duration') {
+              const seconds = Math.max(0, Number(value) || 0);
+              const hours = Math.floor(seconds / 3600);
+              const minutes = Math.floor((seconds % 3600) / 60);
+              entry.append(node('p', `${field.label} : ${hours} h ${minutes} min`));
+            } else if (field.display === 'stamina') {
+              const units = Number(value);
+              if (!Number.isFinite(units)) continue;
+              const wheels = units / 1000;
+              const wheelLabel = wheels <= 1 ? 'roue' : 'roues';
+              entry.append(node('p', `${field.label} : ${wheels.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${wheelLabel} (${units.toLocaleString(undefined, { maximumFractionDigits: 1 })} unités TOTK)`));
+            } else {
+              const number = Number(value);
+              if (!Number.isFinite(number)) continue;
+              entry.append(node('p', `${field.label} : ${number.toLocaleString(undefined, { maximumFractionDigits: 2 })}${field.unit ? ` ${field.unit}` : ''}`));
+            }
+          }
           if (slot.save_version) entry.append(node('p', `Version du fichier reconnue : ${slot.save_version}`));
           entry.append(node('p', `Fichier modifié : ${date(Number(slot.modified_at) * 1000)}`));
           progression.append(entry);
