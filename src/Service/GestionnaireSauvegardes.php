@@ -12,7 +12,11 @@ final class GestionnaireSauvegardes
 {
     private const FORMATS = ['nx2apple' => 'NX2Apple', 'nxnative' => 'nxnative', 'nxplay' => 'NX Play'];
 
-    public function __construct(private readonly ReglagesGaming $reglages, private readonly StockageModuleService $stockage)
+    public function __construct(
+        private readonly ReglagesGaming $reglages,
+        private readonly StockageModuleService $stockage,
+        private readonly BibliothequeLocale $bibliotheque,
+    )
     {
     }
 
@@ -38,7 +42,8 @@ final class GestionnaireSauvegardes
                         continue;
                     }
                     $vus[$cle] = true;
-                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths']);
+                    $jeu = $this->bibliotheque->jeuParTitleId($entree['title_id']);
+                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], $jeu);
                 }
             } catch (RuntimeException $e) {
                 $warnings[] = self::FORMATS[$format].' : '.$e->getMessage();
@@ -184,7 +189,7 @@ final class GestionnaireSauvegardes
     }
 
     /** @param list<string> $profils @param list<string> $chemins @return array<string, mixed> */
-    private function resume(string $format, string $titre, string $dossier, array $profils, array $chemins): array
+    private function resume(string $format, string $titre, string $dossier, array $profils, array $chemins, ?array $jeu): array
     {
         $stats = ['files' => 0, 'bytes' => 0, 'latest' => null];
         foreach ($chemins as $chemin) {
@@ -203,7 +208,8 @@ final class GestionnaireSauvegardes
             'size_bytes' => $stats['bytes'],
             'modified_at' => $stats['latest'] ? gmdate(DATE_ATOM, $stats['latest']) : null,
             'progression_status' => 'not_decoded',
-            'game' => null,
+            'metadata_status' => null !== $jeu ? 'gamelist' : 'title_db_required',
+            'game' => $jeu,
             'save_data_stored' => false,
         ];
     }
