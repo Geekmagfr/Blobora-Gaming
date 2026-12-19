@@ -4,7 +4,9 @@
   const warnings = document.getElementById('gaming-saves-warnings');
   const dialog = document.getElementById('gaming-save-detail');
   const button = document.getElementById('gaming-saves-refresh');
-  if (!list || !status || !dialog || !button) return;
+  const titleDbButton = document.getElementById('gaming-saves-titledb');
+  const app = document.getElementById('gaming-saves');
+  if (!list || !status || !dialog || !button || !app) return;
 
   const node = (tag, text, className = '') => {
     const item = document.createElement(tag);
@@ -49,8 +51,49 @@
         body.append(cover);
       }
       if (item.game.description) body.append(node('p', item.game.description, 'desc'));
+      const media = [];
+      if (item.game.video) {
+        const video = node('video');
+        video.src = item.game.video;
+        video.controls = true;
+        video.preload = 'metadata';
+        media.push(video);
+      }
+      for (const url of item.game.pics || []) {
+        const image = node('img');
+        image.src = url;
+        image.alt = item.game.name || '';
+        image.loading = 'lazy';
+        media.push(image);
+      }
+      if (media.length) {
+        const gallery = node('div', null, 'car');
+        gallery.setAttribute('aria-label', 'Médias du jeu');
+        media.forEach(item => gallery.append(item));
+        body.append(gallery);
+      }
+      if (item.game.rating) body.append(node('p', `Note : ${item.game.rating}`));
+      if (item.game.genres?.length) {
+        const genres = node('div', null, 'chips');
+        item.game.genres.forEach(genre => genres.append(node('span', genre)));
+        body.append(genres);
+      }
+      if (item.game.manual) {
+        const manual = node('a', '📄 Manuel', 'bouton');
+        manual.href = item.game.manual;
+        manual.target = '_blank';
+        manual.rel = 'noopener';
+        body.append(manual);
+      }
     } else {
-      body.append(node('p', 'Aucune fiche gamelist ne porte ce Title ID. La recherche TitleDB est la prochaine étape de résolution.'));
+      body.append(node('p', item.metadata_status === 'scrape_suggested'
+        ? 'Aucune fiche gamelist ni entrée TitleDB ne correspond. Vous pouvez poursuivre avec les réglages de scraping Gaming.'
+        : 'Aucune fiche gamelist ne porte ce Title ID. Complétez la fiche depuis TitleDB.'));
+      if (item.metadata_status === 'scrape_suggested') {
+        const scrape = node('a', 'Ouvrir les réglages de scraping', 'bouton');
+        scrape.href = '/admin/gaming#scrap';
+        body.append(scrape);
+      }
     }
     const dl = node('dl');
     if (item.game) {
@@ -61,6 +104,11 @@
         ['Genre', item.game.genre],
         ['Joueurs', item.game.players],
         ['Note', item.game.rating],
+        ['Système', item.game.system],
+        ['Région', item.game.region],
+        ['Langues', item.game.lang],
+        ['CRC32', item.game.hash],
+        ['MD5', item.game.md5],
       ]) if (value) dl.append(node('dt', label), node('dd', value));
     }
     for (const [label, value] of [
@@ -72,15 +120,30 @@
       dl.append(node('dt', label), node('dd', value));
     }
     body.append(dl);
+    if (item.game?.maps?.length) {
+      body.append(node('h3', 'Cartes'));
+      const maps = node('div', null, 'car');
+      maps.setAttribute('aria-label', 'Cartes du jeu');
+      item.game.maps.forEach(map => {
+        const image = node('img');
+        image.src = map.url;
+        image.alt = map.title || '';
+        image.title = map.title || '';
+        image.loading = 'lazy';
+        maps.append(image);
+      });
+      body.append(maps);
+    }
     body.append(node('h3', 'Progression en jeu'));
     body.append(node('p', 'Aucun lecteur de progression n’est activé pour ce format de sauvegarde. Les champs comme le temps de jeu, le niveau, l’inventaire ou les succès dépendent du jeu et de son format ; ils ne sont pas universels.'));
-    body.append(node('p', 'La fiche complète du jeu (jaquette et métadonnées) sera associée quand la correspondance avec gamelist.xml ou TitleDB sera disponible.'));
+    body.append(node('p', item.game ? `Métadonnées issues de ${item.game.source === 'gamelist' ? 'la fiche locale gamelist.xml' : 'TitleDB'}.` : 'Fiche de jeu non résolue.'));
     dialog.append(head, body);
     dialog.showModal();
   };
 
   const afficher = (items) => {
     list.replaceChildren();
+    if (titleDbButton) titleDbButton.hidden = !items.some(item => ['title_db_required', 'scrape_suggested'].includes(item.metadata_status));
     if (!items.length) {
       const empty = node('section', null, 'empty');
       empty.append(node('p', 'Aucune sauvegarde reconnue dans les racines configurées.'));
@@ -121,5 +184,27 @@
   };
 
   button.addEventListener('click', refresh);
+  titleDbButton?.addEventListener('click', async () => {
+    titleDbButton.disabled = true;
+    button.disabled = true;
+    status.textContent = 'Téléchargement et indexation de TitleDB français…';
+    try {
+      const response = await fetch('/gaming/api/saves/title-db', {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': app.dataset.csrf || '', 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'TitleDB indisponible.');
+      const inventory = result.inventory || { items: [] };
+      afficher(inventory.items || []);
+      status.textContent = `TitleDB indexé · ${result.title_count || 0} fiches · ${result.matched || 0} correspondance(s)`;
+    } catch (error) {
+      status.textContent = error.message || 'Échec de la mise à jour TitleDB';
+    } finally {
+      titleDbButton.disabled = false;
+      button.disabled = false;
+    }
+  });
   refresh();
 })();
