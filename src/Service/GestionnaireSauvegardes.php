@@ -16,14 +16,15 @@ final class GestionnaireSauvegardes
         private readonly ReglagesGaming $reglages,
         private readonly StockageModuleService $stockage,
         private readonly BibliothequeLocale $bibliotheque,
-    )
-    {
+        private readonly WorkerGaming $worker,
+    ) {
     }
 
     /** @return array{ok: bool, items: list<array<string, mixed>>, scanned_at: string, warnings: list<string>} */
     public function inventorier(): array
     {
         $items = [];
+        $entrees = [];
         $vus = [];
         $warnings = [];
         foreach ($this->reglages->racinesSauvegardes() as $format => $racine) {
@@ -42,12 +43,27 @@ final class GestionnaireSauvegardes
                         continue;
                     }
                     $vus[$cle] = true;
-                    $jeu = $this->bibliotheque->jeuParTitleId($entree['title_id']);
-                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], $jeu);
+                    $entree['format'] = $format;
+                    $entrees[] = $entree;
                 }
             } catch (RuntimeException $e) {
                 $warnings[] = self::FORMATS[$format].' : '.$e->getMessage();
             }
+        }
+        $titleDb = [];
+        $titleDbDisponible = false;
+        if ([] !== $entrees) {
+            try {
+                $recherche = $this->worker->appeler('saves-titledb-lookup', '', ['ids' => array_values(array_unique(array_column($entrees, 'title_id')))]);
+                $titleDb = is_array($recherche['items'] ?? null) ? $recherche['items'] : [];
+                $titleDbDisponible = true === ($recherche['available'] ?? false);
+            } catch (RuntimeException $e) {
+                $warnings[] = 'TitleDB : '.$e->getMessage();
+            }
+        }
+        foreach ($entrees as $entree) {
+            $jeu = $this->bibliotheque->jeuParTitleId($entree['title_id']) ?? ($titleDb[$entree['title_id']] ?? null);
+            $items[] = $this->resume($entree['format'], $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], is_array($jeu) ? $jeu : null, $titleDbDisponible);
         }
         usort($items, static fn (array $a, array $b): int => strcasecmp((string) $a['title_id'], (string) $b['title_id']));
         $resultat = ['ok' => true, 'items' => $items, 'scanned_at' => gmdate(DATE_ATOM), 'warnings' => $warnings];
@@ -77,6 +93,18 @@ final class GestionnaireSauvegardes
         }
 
         return null;
+    }
+
+    /** @return array<string, mixed> */
+    public function synchroniserTitleDb(): array
+    {
+        $inventaire = $this->inventorier();
+        $ids = array_values(array_unique(array_column($inventaire['items'], 'title_id')));
+        $synchronisation = $this->worker->appeler('saves-titledb-sync', '', ['ids' => $ids]);
+        $actualise = $this->inventorier();
+
+        return ['ok' => true, 'title_count' => $synchronisation['title_count'] ?? null,
+            'matched' => count($synchronisation['items'] ?? []), 'inventory' => $actualise];
     }
 
     /** @return list<array{title_id: string, save_path: string, profiles: list<string>, scan_paths: list<string>}> */
@@ -189,7 +217,7 @@ final class GestionnaireSauvegardes
     }
 
     /** @param list<string> $profils @param list<string> $chemins @return array<string, mixed> */
-    private function resume(string $format, string $titre, string $dossier, array $profils, array $chemins, ?array $jeu): array
+    private function resume(string $format, string $titre, string $dossier, array $profils, array $chemins, ?array $jeu, bool $titleDbDisponible): array
     {
         $stats = ['files' => 0, 'bytes' => 0, 'latest' => null];
         foreach ($chemins as $chemin) {
@@ -198,6 +226,13 @@ final class GestionnaireSauvegardes
             }
         }
         $id = hash('sha256', $format.'|'.$titre.'|'.$dossier);
+        if ('titledb' === ($jeu['source'] ?? null) && '' !== (string) ($jeu['cover'] ?? '')) {
+            $jeu['cover_url'] = $jeu['cover'];
+            $jeu['cover'] = '/gaming/api/saves/cover?id='.$id;
+        }
+        if ('titledb' === ($jeu['source'] ?? null) && '' !== (string) ($jeu['cover'] ?? '')) {
+            $jeu['cover'] = '/gaming/api/saves/cover?id='.$id;
+        }
 
         return [
             'id' => $id,
@@ -208,10 +243,41 @@ final class GestionnaireSauvegardes
             'size_bytes' => $stats['bytes'],
             'modified_at' => $stats['latest'] ? gmdate(DATE_ATOM, $stats['latest']) : null,
             'progression_status' => 'not_decoded',
-            'metadata_status' => null !== $jeu ? 'gamelist' : 'title_db_required',
+            'metadata_status' => 'gamelist' === ($jeu['source'] ?? null) ? 'gamelist' : (null !== $jeu ? 'titledb' : ($titleDbDisponible ? 'scrape_suggested' : 'title_db_required')),
             'game' => $jeu,
             'save_data_stored' => false,
         ];
+    }
+
+    /** @return array{contenu: string, type: string}|null */
+    public function couverture(string $reference): ?array
+    {
+        $item = $this->detail($reference);
+        if (null === $item || 'titledb' !== ($item['game']['source'] ?? null)) {
+            return null;
+        }
+        $titleId = (string) ($item['title_id'] ?? '');
+        $dossier = $this->stockage->dossier('gaming', 'runtime/cache/title-covers', true);
+        if (null === $dossier || !preg_match('/^[0-9A-F]{16}$/', $titleId)) {
+            return null;
+        }
+        $fichier = $dossier.'/'.$titleId.'.img';
+        $typeFile = $dossier.'/'.$titleId.'.type';
+        if (!is_file($fichier) || !is_readable($fichier) || !is_file($typeFile)) {
+            $this->worker->appeler('saves-titledb-cover', '', [
+                'title_id' => $titleId,
+                'url' => $item['game']['cover_url'] ?? '',
+            ]);
+        }
+        if (!is_file($fichier) || !is_readable($fichier) || filesize($fichier) > 5 * 1024 * 1024) {
+            return null;
+        }
+        $type = trim((string) file_get_contents($typeFile));
+        if (!in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return null;
+        }
+
+        return ['contenu' => (string) file_get_contents($fichier), 'type' => $type];
     }
 
     /** @param array{files: int, bytes: int, latest: ?int} $stats */
