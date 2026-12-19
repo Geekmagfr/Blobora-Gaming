@@ -109,7 +109,22 @@ final class BibliothequeLocale
                         break;
                     }
                 }
-                $matches[] = [
+                $media = [];
+                foreach (['box', 'boxart', 'image', 'thumbnail', 'fanart', 'titleshot', 'marquee', 'wheel', 'screenshot', 'video', 'manual'] as $champMedia) {
+                    $url = $this->urlMediaGamelist($systeme->getFilename(), trim((string) ($jeu->{$champMedia} ?? '')));
+                    if ('' !== $url) {
+                        $media[$champMedia] = $url;
+                    }
+                }
+                $cartes = [];
+                foreach ($jeu->maps->map ?? [] as $carte) {
+                    $url = $this->urlMediaGamelist($systeme->getFilename(), trim((string) ($carte['path'] ?? '')));
+                    if ('' !== $url) {
+                        $cartes[] = ['url' => $url, 'title' => trim((string) ($carte['title'] ?? ''))];
+                    }
+                }
+                $genres = preg_split('/\s*,\s*/', trim((string) ($jeu->genre ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                $fiche = [
                     'source' => 'gamelist',
                     'name' => trim((string) ($jeu->name ?? '')),
                     'description' => trim((string) ($jeu->desc ?? '')),
@@ -120,9 +135,21 @@ final class BibliothequeLocale
                     'players' => trim((string) ($jeu->players ?? '')),
                     'rating' => trim((string) ($jeu->rating ?? '')),
                     'cover' => $this->urlMediaGamelist($systeme->getFilename(), $image),
+                    'pics' => array_values(array_unique(array_filter(array_map(fn (string $tag): string => $media[$tag] ?? '', ['box', 'boxart', 'image', 'thumbnail', 'fanart', 'titleshot', 'marquee', 'wheel', 'screenshot'])))),
+                    'video' => $media['video'] ?? '',
+                    'manual' => $media['manual'] ?? '',
+                    'genres' => $genres,
+                    'region' => trim((string) ($jeu->region ?? '')),
+                    'lang' => trim((string) ($jeu->lang ?? '')),
+                    'hash' => trim((string) ($jeu->hash ?? '')),
+                    'md5' => trim((string) ($jeu->md5 ?? '')),
+                    'maps' => $cartes,
                     'system' => $systeme->getFilename(),
                     'path' => trim((string) ($jeu->path ?? '')),
                 ];
+                if (array_filter([$fiche['description'], $fiche['developer'], $fiche['publisher'], $fiche['releasedate'], $fiche['genre'], $fiche['players'], $fiche['rating'], $fiche['cover']])) {
+                    $matches[] = $fiche;
+                }
             }
         }
 
