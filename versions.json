@@ -1,5 +1,10 @@
 [
     {
+        "version": "1.3.0",
+        "date": "2026-12-20",
+        "notes": "Ajoute la lecture locale du temps de jeu par emplacement pour BOTW et TOTK Switch sur layouts reconnus ; les champs propres à chaque jeu restent explicitement limités."
+    },
+    {
         "version": "1.2.0",
         "date": "2026-12-19",
         "notes": "Ajoute un lecteur BOTW Switch en lecture seule pour le temps de jeu par emplacement ; les autres jeux et champs restent non décodés."
