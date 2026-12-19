@@ -1,0 +1,7 @@
+[
+    {
+        "version": "1.0.0",
+        "date": "2026-12-19",
+        "notes": "Module Portal avec ludothèque Recalbox, mode TV plein écran, lancement des jeux, édition locale et scraping (sélection, estimation, identifiants manuels). Suppression du mini-serveur et des lanceurs autonomes."
+    }
+]
