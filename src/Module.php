@@ -51,6 +51,8 @@ final class Module extends ModuleAbstrait
         $routes->get('/gaming/sauvegardes', [GamingController::class, 'sauvegardes'], ['nom' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves', [GamingController::class, 'apiSauvegardes'], ['nom' => 'gaming.api.sauvegardes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves/detail', [GamingController::class, 'apiDetailSauvegarde'], ['nom' => 'gaming.api.sauvegardes.detail', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/saves/cover', [GamingController::class, 'apiCouvertureSauvegarde'], ['nom' => 'gaming.api.sauvegardes.cover', 'permission' => Permissions::ACCEDER]);
+        $routes->post('/gaming/api/saves/title-db', [GamingController::class, 'apiSynchroniserTitleDb'], ['nom' => 'gaming.api.sauvegardes.titledb', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/assets/app.js', [GamingController::class, 'javascript'], ['nom' => 'gaming.assets.js', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/nav.js', [GamingController::class, 'javascriptNavigation'], ['nom' => 'gaming.assets.nav', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/saves.js', [GamingController::class, 'javascriptSauvegardes'], ['nom' => 'gaming.assets.saves', 'permission' => Permissions::ACCEDER]);
