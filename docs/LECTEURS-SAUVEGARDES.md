@@ -24,7 +24,7 @@ Avant intégration, il faut isoler et auditer le chemin de lecture du crate, con
 
 ## Fiche jeu
 
-L’inventaire associe les sauvegardes par Title ID, pas par nom de dossier ni seulement par nom du jeu. La prochaine couche de fiche devra tenter une correspondance déterministe avec les identifiants présents dans la ludothèque locale, puis utiliser TitleDB pour les titres Nintendo absents. Une association ambiguë doit rester à confirmer et ne doit pas fusionner plusieurs jeux ou utilisateurs. Le scraping ScreenScraper/IGDB restera une action distincte proposée après l’identification du jeu.
+L’inventaire associe les sauvegardes par Title ID, pas par nom de dossier ni seulement par nom du jeu. Le module réutilise une fiche gamelist uniquement lorsqu’un champ d’identifiant (`id`, `titleid` ou `title_id`) correspond exactement au Title ID. Une correspondance multiple est refusée pour éviter de fusionner des fiches. Pour les jeux absents, TitleDB reste la prochaine source à intégrer avant de proposer le scraping ScreenScraper/IGDB.
 
 ## Confidentialité
 
