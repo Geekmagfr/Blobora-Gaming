@@ -26,7 +26,9 @@ Le lecteur n’interprète ni les sauvegardes Wii U en big-endian, ni les versio
 
 Le lecteur reconnaît uniquement le Title ID `0100F2C0115B6000`, les dossiers `slot_00` à `slot_05` et le fichier `progress.sav`. Il vérifie ensemble la taille et les marqueurs d’en-tête de trois layouts connus (1.0, 1.1.x/1.2.x et 1.4.x), puis lit uniquement le champ `Playtime` identifié par le lecteur de référence. Les versions ou layouts inconnus sont refusés. Le détail du format s’appuie sur les travaux de [Marc Robledo](https://github.com/marcrobledo/savegame-editors), sous licence MIT ; Gaming n’intègre que son propre lecteur en lecture seule et ne reprend pas l’éditeur.
 
-Le lecteur affiche uniquement le temps de jeu par emplacement. Il ne décode ni l’inventaire, les quêtes, les objectifs, la position ou les succès. Le format est plus complexe que celui de BOTW et les slots TOTK ne sont pas ordonnés simplement par numéro ; Gaming affiche leurs durées séparément sans prétendre identifier le slot actif.
+Le lecteur affiche le temps de jeu, les rubis, les cœurs maximum, l’endurance maximum, la capacité de batterie et les points d’auberge lorsqu’ils sont présents et non ambigus. Il convertit les cœurs de leur valeur interne (quarts) et l’endurance en roues (1 000 unités par roue) ; la capacité de batterie reste affichée en unités internes TOTK. Ces champs sont propres à ce jeu et à ce layout. L’inventaire, les quêtes, les objectifs, la position et les succès restent non décodés. Les slots TOTK ne sont pas ordonnés simplement par numéro ; Gaming affiche chaque emplacement séparément sans prétendre identifier le slot actif.
+
+Les unités des cœurs et de l’endurance sont recoupées avec les références de [l’éditeur TOTK communautaire](https://github.com/lchmagKekse/TOTK-SaveGame-Editor) ; Gaming ne reprend pas son code d’écriture.
 
 ### Candidat pour étendre la progression Zelda
 
