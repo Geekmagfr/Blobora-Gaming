@@ -7,7 +7,7 @@ Le premier lecteur doit reconnaître les emplacements et fournir uniquement des 
 | Source | Emplacement pris en charge | Particularités |
 | --- | --- | --- |
 | NX2Apple | bibliothèque `save/<Title ID>` ou racine legacy `<Title ID>/save` | La présence du marqueur `.nx2apple-library` distingue le rangement auprès de la bibliothèque, mais le module demande une racine explicite plutôt que de parcourir le Mac entier. |
-| nxnative | `<racine>/<Title ID>/save`, `save_user2` à `save_user8`, et dossier voisin `_device` | Les profils sont distincts. Le fichier `.users` peut porter des noms de joueurs ; il n’est pas encore interprété. Les dossiers `save-backups` et les fichiers cloud `*.dmsync` ne sont pas assimilés à la sauvegarde active. |
+| nxnative | `<racine>/<Title ID>/save`, `save_user2` à `save_user8`, et `save_device` si présent | Les profils sont distincts. Le fichier `.users` peut porter des noms de joueurs ; il n’est pas encore interprété. Les dossiers `save-backups` et les fichiers cloud `*.dmsync` ne sont pas assimilés à la sauvegarde active. |
 | NX Play | `<racine>/<Title ID>_build/run/save` | `DM_SAVE` peut rediriger la sauvegarde ailleurs ; cette configuration n’est pas suivie par l’inventaire. |
 
 NX2Apple et nxnative ont des emplacements parfois communs : la détection du chemin ne suffit donc pas à affirmer quel lanceur a écrit les données. Le format indiqué dans l’inventaire décrit la racine configurée par l’administrateur.
