@@ -75,6 +75,35 @@ final class GamingController extends ControleurAbstrait
             : $this->privee(Response::json(['ok' => true, 'item' => $detail]));
     }
 
+    public function apiCouvertureSauvegarde(Request $requete): Response
+    {
+        $reference = $requete->query('id', '');
+        if (!is_string($reference)) {
+            return $this->erreurApi('Référence de sauvegarde invalide.', 400);
+        }
+        try {
+            $image = $this->sauvegardes->couverture($reference);
+            if (null === $image) {
+                return $this->erreurApi('Jaquette TitleDB indisponible.', 404);
+            }
+
+            return $this->privee(new Response($image['contenu'], 200, [
+                'Content-Type' => $image['type'], 'X-Content-Type-Options' => 'nosniff',
+            ]));
+        } catch (RuntimeException $e) {
+            return $this->erreurApi($e->getMessage(), 503);
+        }
+    }
+
+    public function apiSynchroniserTitleDb(Request $requete): Response
+    {
+        try {
+            return $this->privee(Response::json($this->sauvegardes->synchroniserTitleDb()));
+        } catch (RuntimeException $e) {
+            return $this->erreurApi($e->getMessage(), 503);
+        }
+    }
+
     public function javascript(Request $requete): Response
     {
         return $this->asset('app.js', 'text/javascript; charset=utf-8');
