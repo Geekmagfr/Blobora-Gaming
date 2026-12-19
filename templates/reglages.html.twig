@@ -21,6 +21,16 @@
         <label for="gaming-roms-root">{{ t('gaming.reglages.racine_roms') }}</label>
         <input id="gaming-roms-root" name="racine_roms" value="{{ racine_roms }}" maxlength="1000" autocomplete="off" placeholder="/mnt/recalbox/share/roms">
         <p>{{ t('gaming.reglages.racine_roms_aide') }}</p>
+        <fieldset>
+            <legend>Racines des sauvegardes Switch (lecture seule)</legend>
+            <p>Montez les dossiers Mac dans Portal avec les droits de lecture uniquement. Laissez vide un format non utilisé. Les sauvegardes restent sur leur partage ; seul un index de métadonnées est conservé dans le stockage privé du module.</p>
+            <label for="gaming-saves-nx2apple">NX2Apple — bibliothèque contenant <code>save/&lt;Title ID&gt;</code></label>
+            <input id="gaming-saves-nx2apple" name="saves_nx2apple" value="{{ racines_sauvegardes.nx2apple|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/Nintendo">
+            <label for="gaming-saves-nxnative">nxnative — dossier contenant <code>&lt;Title ID&gt;/save</code></label>
+            <input id="gaming-saves-nxnative" name="saves_nxnative" value="{{ racines_sauvegardes.nxnative|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/Library/Application Support/nxnative">
+            <label for="gaming-saves-nxplay">NX Play — dossier contenant <code>&lt;Title ID&gt;_build/run/save</code></label>
+            <input id="gaming-saves-nxplay" name="saves_nxplay" value="{{ racines_sauvegardes.nxplay|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/nxplay-games">
+        </fieldset>
         <label><input type="checkbox" name="edition" value="1"{% if edition %} checked{% endif %}> {{ t('gaming.reglages.edition') }}</label>
         <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer') }}</button>
     </form>

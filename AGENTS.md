@@ -6,4 +6,6 @@ Ce dépôt ne contient que le module tiers Gaming pour Blobora Portal. Le point 
 - Ne pas réintroduire d’application autonome, de mini-serveur HTTP, ni de lanceur `.sh`/`.bat`.
 - Les fichiers du partage ROM sont lus ou modifiés uniquement sous le chemin local configuré par l’administrateur Portal.
 - Les communications Recalbox et scraping doivent respecter `service_externe` via `GardeEnvironnement`.
+- Les racines de sauvegardes configurées sont montées en lecture seule ; le gestionnaire ne conserve que des métadonnées dans son index privé et ne doit jamais écrire ou copier les sauvegardes.
+- N’afficher des données de progression que pour un lecteur explicitement associé au jeu et au format reconnus ; sinon afficher « progression non décodée ».
 - Conserver les crédits et conditions de licence de `src/Backend/RECALBOX-LICENSE.md`.

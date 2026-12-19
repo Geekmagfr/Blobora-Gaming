@@ -30,7 +30,8 @@ final class Module extends ModuleAbstrait
         return [
             ['libelle' => 'gaming.navigation.ludotheque', 'route' => 'gaming.ouvrir', 'permission' => Permissions::ACCEDER, 'ordre' => 80],
             ['libelle' => 'gaming.navigation.television', 'route' => 'gaming.television', 'permission' => Permissions::ACCEDER, 'ordre' => 81],
-            ['libelle' => 'gaming.navigation.reglages', 'route' => 'gaming.reglages', 'permission' => Permissions::CONFIGURER, 'ordre' => 82,
+            ['libelle' => 'gaming.navigation.sauvegardes', 'route' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER, 'ordre' => 82],
+            ['libelle' => 'gaming.navigation.reglages', 'route' => 'gaming.reglages', 'permission' => Permissions::CONFIGURER, 'ordre' => 83,
                 'section' => 'administration', 'resume' => 'gaming.navigation.reglages_resume', 'prefixe' => '/admin/gaming'],
         ];
     }
@@ -47,8 +48,12 @@ final class Module extends ModuleAbstrait
     {
         $routes->get('/gaming', [GamingController::class, 'ouvrir'], ['nom' => 'gaming.ouvrir', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/tv', [GamingController::class, 'television'], ['nom' => 'gaming.television', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/sauvegardes', [GamingController::class, 'sauvegardes'], ['nom' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/saves', [GamingController::class, 'apiSauvegardes'], ['nom' => 'gaming.api.sauvegardes', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/saves/detail', [GamingController::class, 'apiDetailSauvegarde'], ['nom' => 'gaming.api.sauvegardes.detail', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/app.js', [GamingController::class, 'javascript'], ['nom' => 'gaming.assets.js', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/nav.js', [GamingController::class, 'javascriptNavigation'], ['nom' => 'gaming.assets.nav', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/assets/saves.js', [GamingController::class, 'javascriptSauvegardes'], ['nom' => 'gaming.assets.saves', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/app.css', [GamingController::class, 'feuilleStyle'], ['nom' => 'gaming.assets.css', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/settings.js', [GamingController::class, 'javascriptReglages'], ['nom' => 'gaming.assets.reglages', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/api/settings', [GamingController::class, 'apiReglages'], ['nom' => 'gaming.api.reglages', 'permission' => Permissions::ACCEDER]);

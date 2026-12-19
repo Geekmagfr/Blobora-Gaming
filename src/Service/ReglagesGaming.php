@@ -16,6 +16,8 @@ final class ReglagesGaming
 
     private const RACINE_ROMS = 'gaming.racine_roms';
 
+    private const RACINES_SAUVEGARDES = 'gaming.racines_sauvegardes';
+
     private const EDITION = 'gaming.edition';
 
     private const SECRETS = [
@@ -48,6 +50,24 @@ final class ReglagesGaming
         $racine = $this->parametres->lire(self::RACINE_ROMS, '');
 
         return is_string($racine) ? $racine : '';
+    }
+
+    /** @return array<string, string> */
+    public function racinesSauvegardes(): array
+    {
+        $valeur = $this->parametres->lire(self::RACINES_SAUVEGARDES, []);
+        if (!is_array($valeur)) {
+            return [];
+        }
+        $racines = [];
+        foreach (['nx2apple', 'nxnative', 'nxplay'] as $format) {
+            $chemin = $valeur[$format] ?? '';
+            if (is_string($chemin) && '' !== trim($chemin)) {
+                $racines[$format] = trim($chemin);
+            }
+        }
+
+        return $racines;
     }
 
     public function editionActive(): bool
@@ -116,6 +136,30 @@ final class ReglagesGaming
         if (in_array($source, ['local', 'recalbox'], true)) {
             $this->parametres->ecrire(self::SOURCE, $source, $auteur);
         }
+    }
+
+    /** @param array<string, string> $racines @return array<string, string> */
+    public function enregistrerRacinesSauvegardes(array $racines, ?Utilisateur $auteur): array
+    {
+        $normalisees = [];
+        foreach (['nx2apple', 'nxnative', 'nxplay'] as $format) {
+            $chemin = trim($racines[$format] ?? '');
+            if ('' === $chemin) {
+                $normalisees[$format] = '';
+                continue;
+            }
+            if (str_contains($chemin, "\0") || !str_starts_with($chemin, '/') || '/' === rtrim($chemin, '/')) {
+                return ['racines_sauvegardes' => 'Chaque racine doit être un chemin absolu distinct de la racine système.'];
+            }
+            $reel = realpath($chemin);
+            if (false === $reel || !is_dir($reel) || !is_readable($reel)) {
+                return ['racines_sauvegardes' => 'Chaque racine doit désigner un dossier lisible depuis le serveur Portal.'];
+            }
+            $normalisees[$format] = $reel;
+        }
+        $this->parametres->ecrire(self::RACINES_SAUVEGARDES, $normalisees, $auteur);
+
+        return [];
     }
 
     /** @return array<string, string> */
