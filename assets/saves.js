@@ -38,7 +38,31 @@
     head.append(close);
     const body = node('section', null, 'dbody');
     body.append(node('p', `${item.format} · ${item.profiles.join(', ') || 'profil non déterminé'}`));
+    if (item.game) {
+      body.append(node('h3', item.game.name || item.title_id));
+      if (item.game.cover) {
+        const cover = node('img');
+        cover.src = item.game.cover;
+        cover.alt = item.game.name || '';
+        cover.loading = 'lazy';
+        cover.className = 'gaming-save-cover';
+        body.append(cover);
+      }
+      if (item.game.description) body.append(node('p', item.game.description, 'desc'));
+    } else {
+      body.append(node('p', 'Aucune fiche gamelist ne porte ce Title ID. La recherche TitleDB est la prochaine étape de résolution.'));
+    }
     const dl = node('dl');
+    if (item.game) {
+      for (const [label, value] of [
+        ['Éditeur', item.game.publisher],
+        ['Développeur', item.game.developer],
+        ['Date de sortie', item.game.releasedate],
+        ['Genre', item.game.genre],
+        ['Joueurs', item.game.players],
+        ['Note', item.game.rating],
+      ]) if (value) dl.append(node('dt', label), node('dd', value));
+    }
     for (const [label, value] of [
       ['Fichiers recensés', item.file_count],
       ['Taille totale', size(item.size_bytes)],
@@ -70,7 +94,7 @@
       const card = node('article', null, 'gaming-save-card');
       const open = node('button', null, 'gaming-save-open');
       open.type = 'button';
-      open.append(node('strong', item.title_id), node('span', item.format), node('span', `${item.profiles.join(', ') || 'Profil inconnu'} · ${item.file_count} fichier(s) · ${size(item.size_bytes)}`), node('span', `Modifiée : ${date(item.modified_at)}`));
+      open.append(node('strong', item.game?.name || item.title_id), node('span', item.title_id), node('span', item.format), node('span', `${item.profiles.join(', ') || 'Profil inconnu'} · ${item.file_count} fichier(s) · ${size(item.size_bytes)}`), node('span', `Modifiée : ${date(item.modified_at)}`));
       open.addEventListener('click', () => detail(item).catch(error => { status.textContent = error.message || 'Fiche indisponible'; }));
       card.append(open);
       list.append(card);
