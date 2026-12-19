@@ -172,6 +172,24 @@
               entry.append(node('p', `${field.label} : ${number.toLocaleString(undefined, { maximumFractionDigits: 2 })}${field.unit ? ` ${field.unit}` : ''}`));
             }
           }
+          if (Array.isArray(slot.inventory)) {
+            entry.append(node('h5', 'Inventaire reconnu'));
+            entry.append(node('p', 'Identifiants internes du jeu. Les quantités ne sont montrées que pour les pochettes qui les stockent explicitement ; les noms lisibles et la durabilité ne sont pas décodés.'));
+            for (const category of slot.inventory) {
+              const details = node('details', null, 'gaming-save-inventory-category');
+              const items = Array.isArray(category.items) ? category.items : [];
+              details.append(node('summary', `${category.label} · ${items.length}`));
+              const itemList = node('ul');
+              for (const item of items) {
+                const hasQuantity = item.quantity !== null && item.quantity !== undefined;
+                const suffix = hasQuantity ? ` · ${category.quantity_label} : ${Number(item.quantity).toLocaleString()}` : '';
+                itemList.append(node('li', `${item.id}${suffix}`));
+              }
+              if (!items.length) itemList.append(node('li', 'Aucun objet recensé'));
+              details.append(itemList);
+              entry.append(details);
+            }
+          }
           if (slot.save_version) entry.append(node('p', `Version du fichier reconnue : ${slot.save_version}`));
           entry.append(node('p', `Fichier modifié : ${date(Number(slot.modified_at) * 1000)}`));
           progression.append(entry);
