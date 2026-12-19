@@ -16,11 +16,17 @@ NX2Apple et nxnative ont des emplacements parfois communs : la détection du che
 
 Les conteneurs de ces lanceurs n’offrent pas de schéma universel de progression. Leurs fichiers internes dépendent du jeu. Sans lecteur spécifique, l’interface doit afficher « progression non décodée » et ne pas inventer des champs de temps de jeu, niveau, objectifs, monnaie, inventaire ou succès.
 
+### Lecteur activé : Breath of the Wild sur Switch
+
+Le lecteur reconnaît uniquement le Title ID `01007EF00011E000` et les fichiers `game_data.sav` présents directement ou dans les emplacements `0` à `5` des racines configurées. Il accepte les versions BOTW documentées jusqu’à `1.6.x`, vérifie l’en-tête et la structure, puis ne décode que le champ `PlayReport_PlayTime` (secondes enregistrées dans cet emplacement). Chaque profil et emplacement reconnu est présenté séparément.
+
+Le lecteur n’interprète ni les sauvegardes Wii U en big-endian, ni les versions inconnues, ni l’inventaire, les cœurs, les sanctuaires ou d’autres drapeaux BOTW. Il ne prend en charge aucun autre jeu pour l’instant. Les fichiers sont ouverts en lecture seule avec une taille maximale de 16 Mio ; aucune donnée extraite n’est conservée dans l’index.
+
 ### Candidat pour un premier lecteur de progression : Zelda BOTW et TOTK
 
 Le dépôt [Inkapa/zelda-save-editor](https://github.com/Inkapa/zelda-save-editor) contient un moteur Rust `save-engine` qui annonce lire les sauvegardes réelles de Breath of the Wild et Tears of the Kingdom, avec plusieurs données de progression. Le dépôt est sous MIT, mais le produit complet est un éditeur qui peut écrire dans les sauvegardes et n’a qu’une faible adoption publique. Il s’agit d’un candidat de recherche, pas d’une dépendance approuvée ni d’un composant intégré.
 
-Avant intégration, il faut isoler et auditer le chemin de lecture du crate, confirmer les jeux et versions pris en charge, fixer une version et décider comment fournir un binaire Rust compatible avec le conteneur Portal. Tant que ces points ne sont pas vérifiés, le module ne décode pas la progression BOTW/TOTK.
+Pour TOTK, le moteur Rust demeure candidat : il faut isoler et auditer son chemin de lecture, confirmer les jeux et versions pris en charge, fixer une version et décider comment fournir un binaire Rust compatible avec le conteneur Portal. Le module ne décode pas encore la progression TOTK.
 
 ## Fiche jeu
 
