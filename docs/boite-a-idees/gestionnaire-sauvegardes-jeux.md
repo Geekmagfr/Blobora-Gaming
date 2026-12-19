@@ -3,8 +3,7 @@
 - Date : 19 décembre 2026.
 - Origine : échange utilisateur / assistant IA ; proposition de l'assistant demandée par le mainteneur.
 - Statut : idée à étudier, non planifiée ; aucun développement ni choix technique définitif.
-- Emplacement : déplacée le 19 décembre 2026 depuis le dépôt Blobora-Local-Manager, où elle avait été ajoutée par erreur. Les mentions du Local Manager ci-dessous reflètent la rédaction d'origine et restent à réarbitrer dans le contexte de Blobora-Gaming.
-- Périmètre envisagé : outil facultatif du Local Manager, ou adaptateur vers un projet indépendant si l'étude le justifie. Ne pas alourdir le socle Git ni modifier sa roadmap sans arbitrage.
+
 
 ## 1. Besoin et objectifs
 
