@@ -24,7 +24,9 @@ Avant intégration, il faut isoler et auditer le chemin de lecture du crate, con
 
 ## Fiche jeu
 
-L’inventaire associe les sauvegardes par Title ID, pas par nom de dossier ni seulement par nom du jeu. Le module réutilise une fiche gamelist uniquement lorsqu’un champ d’identifiant (`id`, `titleid` ou `title_id`) correspond exactement au Title ID. Une correspondance multiple est refusée pour éviter de fusionner des fiches. Pour les jeux absents, TitleDB reste la prochaine source à intégrer avant de proposer le scraping ScreenScraper/IGDB.
+L’inventaire associe les sauvegardes par Title ID, pas par nom de dossier ni seulement par nom du jeu. Le module réutilise une fiche gamelist uniquement lorsqu’un champ d’identifiant (`id`, `titleid` ou `title_id`) correspond exactement au Title ID et que la fiche contient des métadonnées. Une correspondance multiple est refusée pour éviter de fusionner des fiches. Pour les jeux absents ou sans métadonnées, il consulte ensuite TitleDB ; si le titre manque aussi dans le catalogue, il propose d’ouvrir les réglages de scraping Gaming.
+
+Le bouton **Compléter les fiches avec TitleDB** importe le catalogue français de [blawar/titledb](https://github.com/blawar/titledb) après autorisation de l’effet `service_externe`. Son gros JSON régional est parcouru en flux (sans le charger entièrement en mémoire), seules les métadonnées sont conservées dans un index SQLite privé, rafraîchi au plus une fois par semaine. Le fichier source temporaire est supprimé après import ; les octets de sauvegarde ne sont jamais envoyés à TitleDB.
 
 ## Confidentialité
 
