@@ -20,6 +20,7 @@ final class GestionnaireSauvegardes
     public function inventorier(): array
     {
         $items = [];
+        $vus = [];
         $warnings = [];
         foreach ($this->reglages->racinesSauvegardes() as $format => $racine) {
             if (!isset(self::FORMATS[$format])) {
@@ -32,7 +33,12 @@ final class GestionnaireSauvegardes
             }
             try {
                 foreach ($this->repertoiresSauvegarde($format, $reel) as $entree) {
-                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles']);
+                    $cle = $entree['title_id'].'|'.implode('|', array_map(static fn (string $path): string => realpath($path) ?: $path, $entree['scan_paths']));
+                    if (isset($vus[$cle])) {
+                        continue;
+                    }
+                    $vus[$cle] = true;
+                    $items[] = $this->resume($format, $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths']);
                 }
             } catch (RuntimeException $e) {
                 $warnings[] = self::FORMATS[$format].' : '.$e->getMessage();
@@ -68,7 +74,7 @@ final class GestionnaireSauvegardes
         return null;
     }
 
-    /** @return list<array{title_id: string, save_path: string, profiles: list<string>}> */
+    /** @return list<array{title_id: string, save_path: string, profiles: list<string>, scan_paths: list<string>}> */
     private function repertoiresSauvegarde(string $format, string $racine): array
     {
         $resultat = [];
@@ -77,11 +83,11 @@ final class GestionnaireSauvegardes
             if ('save' === $base) {
                 $titre = basename(dirname($racine));
                 if (preg_match('/^[0-9a-f]{16}$/i', $titre) && $this->dossierReel($racine)) {
-                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $racine, 'profiles' => ['Principal']];
+                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $racine, 'profiles' => ['Principal'], 'scan_paths' => [$racine]];
                 } else {
                     foreach ($this->enfants(dirname($racine)) as $nom => $chemin) {
                         if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
-                            $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal']];
+                            $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal'], 'scan_paths' => [$chemin.'/save']];
                         }
                     }
                 }
@@ -90,7 +96,7 @@ final class GestionnaireSauvegardes
             } else {
                 foreach ($this->enfants($racine) as $nom => $chemin) {
                     if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
-                        $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal']];
+                        $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal'], 'scan_paths' => [$chemin.'/save']];
                     }
                 }
             }
@@ -118,7 +124,7 @@ final class GestionnaireSauvegardes
             foreach ($candidats as $titre => $build) {
                 $save = $build.'/run/save';
                 if ($this->dossierReel($save)) {
-                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $save, 'profiles' => ['Principal']];
+                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $save, 'profiles' => ['Principal'], 'scan_paths' => [$save]];
                 }
             }
         }
@@ -126,27 +132,33 @@ final class GestionnaireSauvegardes
         return $resultat;
     }
 
-    /** @param list<array{title_id: string, save_path: string, profiles: list<string>}> $resultat */
+    /** @param list<array{title_id: string, save_path: string, profiles: list<string>, scan_paths: list<string>}> $resultat */
     private function ajouterDossiersTitre(array &$resultat, string $saveRoot): void
     {
         foreach ($this->enfants($saveRoot) as $titre => $chemin) {
             if (preg_match('/^[0-9a-f]{16}$/i', $titre) && is_dir($chemin) && !$this->estLien($chemin)) {
-                $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $chemin, 'profiles' => ['Principal']];
+                $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $chemin, 'profiles' => ['Principal'], 'scan_paths' => [$chemin]];
             }
         }
     }
 
-    /** @param list<array{title_id: string, save_path: string, profiles: list<string>}> $resultat */
+    /** @param list<array{title_id: string, save_path: string, profiles: list<string>, scan_paths: list<string>}> $resultat */
     private function ajouterDossierNxnative(array &$resultat, string $titre, string $dossierTitre): void
     {
         $profils = [];
+        $chemins = [];
         foreach (['save' => 'Utilisateur 1', 'save_user2' => 'Utilisateur 2', 'save_user3' => 'Utilisateur 3', 'save_user4' => 'Utilisateur 4', 'save_user5' => 'Utilisateur 5', 'save_user6' => 'Utilisateur 6', 'save_user7' => 'Utilisateur 7', 'save_user8' => 'Utilisateur 8'] as $nom => $libelle) {
             if ($this->dossierReel($dossierTitre.'/'.$nom)) {
                 $profils[] = $libelle;
+                $chemins[] = $dossierTitre.'/'.$nom;
             }
         }
+        if ($this->dossierReel($dossierTitre.'/save_device')) {
+            $profils[] = 'Données appareil partagées';
+            $chemins[] = $dossierTitre.'/save_device';
+        }
         if ([] !== $profils) {
-            $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $dossierTitre, 'profiles' => $profils];
+            $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $dossierTitre, 'profiles' => $profils, 'scan_paths' => $chemins];
         }
     }
 
@@ -171,11 +183,15 @@ final class GestionnaireSauvegardes
         return $resultat;
     }
 
-    /** @param list<string> $profils @return array<string, mixed> */
-    private function resume(string $format, string $titre, string $dossier, array $profils): array
+    /** @param list<string> $profils @param list<string> $chemins @return array<string, mixed> */
+    private function resume(string $format, string $titre, string $dossier, array $profils, array $chemins): array
     {
         $stats = ['files' => 0, 'bytes' => 0, 'latest' => null];
-        $this->mesurer($dossier, 0, $stats);
+        foreach ($chemins as $chemin) {
+            if ($this->dossierReel($chemin)) {
+                $this->mesurer($chemin, 0, $stats);
+            }
+        }
         $id = hash('sha256', $format.'|'.$titre.'|'.$dossier);
 
         return [
