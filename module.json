@@ -1,6 +1,6 @@
 {
     "id": "gaming",
-    "version": "1.1.0",
+    "version": "1.3.0",
     "nom": "gaming.module.nom",
     "description": "gaming.module.description",
     "icone": "icone.svg",
@@ -16,14 +16,20 @@
         "depot": "https://github.com/Geekmagfr/Blobora-Gaming",
         "signaler": "https://github.com/Geekmagfr/Blobora-Gaming/issues"
     },
-    "services_externes": ["Recalbox", "ScreenScraper", "IGDB", "DeepL", "TitleDB"],
+    "services_externes": [
+        "Recalbox",
+        "ScreenScraper",
+        "IGDB",
+        "DeepL",
+        "TitleDB"
+    ],
     "composants": [
         {
             "nom": "Python",
             "version": ">=3.9",
             "licence": "PSF-2.0",
             "url": "https://www.python.org/",
-            "usage": "Worker local pour le scraping et l’édition des gamelists ; aucun serveur HTTP n’est démarré."
+            "usage": "Worker local pour le scraping, l’édition des gamelists et la lecture ciblée de progression ; aucun serveur HTTP n’est démarré."
         },
         {
             "nom": "requests",
@@ -32,5 +38,7 @@
             "usage": "Requêtes vers les services de métadonnées utilisés par le scraper et l’import TitleDB autorisé par le Portal."
         }
     ],
-    "effets": ["service_externe"]
+    "effets": [
+        "service_externe"
+    ]
 }

@@ -75,6 +75,19 @@ final class GamingController extends ControleurAbstrait
             : $this->privee(Response::json(['ok' => true, 'item' => $detail]));
     }
 
+    public function apiProgressionSauvegarde(Request $requete): Response
+    {
+        $reference = $requete->query('id', '');
+        if (!is_string($reference)) {
+            return $this->erreurApi('Référence de sauvegarde invalide.', 400);
+        }
+        try {
+            return $this->privee(Response::json($this->sauvegardes->lireProgression($reference)));
+        } catch (RuntimeException $e) {
+            return $this->erreurApi($e->getMessage(), 503);
+        }
+    }
+
     public function apiCouvertureSauvegarde(Request $requete): Response
     {
         $reference = $requete->query('id', '');
