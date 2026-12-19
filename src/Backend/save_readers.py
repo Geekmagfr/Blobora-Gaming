@@ -3,6 +3,7 @@
 import re
 import struct
 import zlib
+import math
 from pathlib import Path
 
 
@@ -15,6 +16,14 @@ BOTW_SAVE_VERSIONS = {
 BOTW_PLAYTIME_ID = zlib.crc32(b"PlayReport_PlayTime")
 TOTK_PLAYTIME_ID = 0xE573F564
 TOTK_SAVE_TYPE_ID = 0xA3DB7114
+TOTK_FIELDS = [
+    {"key": "play_time_seconds", "id": TOTK_PLAYTIME_ID, "type": "u32", "label": "Temps de jeu dans cet emplacement", "unit": "secondes"},
+    {"key": "rupees", "id": 0xA77921D7, "type": "u32", "label": "Rubis", "unit": ""},
+    {"key": "max_hearts", "id": 0xFBE01DA1, "type": "u32", "divisor": 4, "label": "Cœurs max.", "unit": "cœurs"},
+    {"key": "max_stamina", "id": 0xF9212C74, "type": "f32", "label": "Endurance max.", "unit": "unités TOTK", "display": "stamina"},
+    {"key": "max_battery", "id": 0xAFD01D68, "type": "f32", "label": "Capacité batterie (valeur TOTK)", "unit": "unités TOTK"},
+    {"key": "pony_points", "id": 0x15EC5858, "type": "u32", "label": "Points d’auberge", "unit": "points"},
+]
 TOTK_SAVE_LAYOUTS = {
     (2_307_552, 0x0046C3C8, 0x0003C050): "1.0",
     (2_307_656, 0x0047E0F4, 0x0003C088): "1.1.x / 1.2.x",
@@ -85,7 +94,12 @@ def _read_botw_playtime(path):
     return values[0], f"0x{version:04X}"
 
 
-def _read_totk_playtime(path):
+def _read_botw_fields(path):
+    seconds, version = _read_botw_playtime(path)
+    return {"play_time_seconds": seconds}, version
+
+
+def _read_totk_fields(path):
     size = path.stat().st_size
     if size > 4 * 1024 * 1024 or size < 0x30:
         raise ValueError("taille de progress.sav hors limites")
@@ -97,18 +111,38 @@ def _read_totk_playtime(path):
     if version is None:
         raise ValueError("version ou structure de sauvegarde TOTK non prise en charge")
 
-    values = []
+    definitions = {field["id"]: field for field in TOTK_FIELDS}
+    values = {}
+    duplicates = set()
     found_end = False
     for offset in range(0x28, size - 7, 8):
         field_id, value = struct.unpack_from("<II", data, offset)
         if field_id == TOTK_SAVE_TYPE_ID:
             found_end = True
             break
-        if field_id == TOTK_PLAYTIME_ID:
-            values.append(value)
-    if not found_end or len(values) != 1:
-        raise ValueError("table des champs TOTK invalide ou champ Playtime ambigu")
-    return values[0], version
+        definition = definitions.get(field_id)
+        if definition is None:
+            continue
+        key = definition["key"]
+        if key in values:
+            duplicates.add(key)
+            values.pop(key, None)
+            continue
+        if definition["type"] == "f32":
+            value = struct.unpack_from("<f", data, offset + 4)[0]
+            if not math.isfinite(value):
+                duplicates.add(key)
+                continue
+        if definition.get("divisor"):
+            divisor = definition["divisor"]
+            if value % divisor:
+                duplicates.add(key)
+                continue
+            value //= divisor
+        values[key] = value
+    if not found_end or "play_time_seconds" not in values or "play_time_seconds" in duplicates:
+        raise ValueError("table TOTK invalide ou champs pris en charge ambigus")
+    return values, version
 
 
 def read_progress(title_id, paths):
@@ -117,12 +151,19 @@ def read_progress(title_id, paths):
         filename = "game_data.sav"
         reader = "botw-switch-v1"
         game_label = "BOTW Switch"
-        parse_playtime = _read_botw_playtime
+        parse_fields = _read_botw_fields
+        fields = [{"key": "play_time_seconds", "label": "Temps de jeu dans cet emplacement", "unit": "secondes", "display": "duration"}]
     elif title_id == TOTK_TITLE_ID:
         filename = "progress.sav"
         reader = "totk-switch-v1"
         game_label = "TOTK Switch"
-        parse_playtime = _read_totk_playtime
+        parse_fields = _read_totk_fields
+        fields = [{
+            "key": field["key"],
+            "label": field["label"],
+            "unit": field.get("unit", ""),
+            "display": field.get("display", "duration" if field["key"] == "play_time_seconds" else "number"),
+        } for field in TOTK_FIELDS]
     else:
         return {
             "ok": True,
@@ -141,11 +182,12 @@ def read_progress(title_id, paths):
 
     for slot, path in sorted(files, key=lambda item: item[0]):
         try:
-            played_seconds, save_version = parse_playtime(path)
+            values, save_version = parse_fields(path)
             slots.append({
                 "slot": slot,
                 "modified_at": path.stat().st_mtime,
-                "play_time_seconds": played_seconds,
+                "play_time_seconds": values["play_time_seconds"],
+                "values": values,
                 "save_version": save_version,
             })
         except (OSError, ValueError, struct.error) as error:
@@ -166,7 +208,7 @@ def read_progress(title_id, paths):
         "reader": reader,
         "game_label": game_label,
         "message": f"Durée de jeu stockée dans chaque emplacement {game_label} reconnu.",
-        "fields": [{"key": "play_time_seconds", "label": "Temps de jeu dans cet emplacement", "unit": "secondes"}],
+        "fields": fields,
         "slots": slots,
         "warnings": warnings,
     }
