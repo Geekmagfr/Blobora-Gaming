@@ -1,0 +1,101 @@
+(() => {
+  const list = document.getElementById('gaming-saves-list');
+  const status = document.getElementById('gaming-saves-status');
+  const warnings = document.getElementById('gaming-saves-warnings');
+  const dialog = document.getElementById('gaming-save-detail');
+  const button = document.getElementById('gaming-saves-refresh');
+  if (!list || !status || !dialog || !button) return;
+
+  const node = (tag, text, className = '') => {
+    const item = document.createElement(tag);
+    if (text !== null && text !== undefined) item.textContent = String(text);
+    if (className) item.className = className;
+    return item;
+  };
+  const date = value => {
+    if (!value) return 'Inconnue';
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? 'Inconnue' : parsed.toLocaleString();
+  };
+  const size = value => {
+    let bytes = Number(value) || 0;
+    const units = ['o', 'Ko', 'Mo', 'Go'];
+    let unit = 0;
+    while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit++; }
+    return `${bytes.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[unit]}`;
+  };
+  const detail = async item => {
+    const response = await fetch(`/gaming/api/saves/detail?id=${encodeURIComponent(item.id)}`, { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || 'Fiche de sauvegarde indisponible.');
+    item = result.item;
+    dialog.replaceChildren();
+    const head = node('header', null, 'dhead');
+    head.append(node('h2', item.title_id, ''));
+    const close = node('button', 'Fermer', 'bouton');
+    close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    head.append(close);
+    const body = node('section', null, 'dbody');
+    body.append(node('p', `${item.format} · ${item.profiles.join(', ') || 'profil non déterminé'}`));
+    const dl = node('dl');
+    for (const [label, value] of [
+      ['Fichiers recensés', item.file_count],
+      ['Taille totale', size(item.size_bytes)],
+      ['Dernière modification', date(item.modified_at)],
+      ['Données de sauvegarde conservées dans Portal', item.save_data_stored ? 'Oui' : 'Non'],
+    ]) {
+      dl.append(node('dt', label), node('dd', value));
+    }
+    body.append(dl);
+    body.append(node('h3', 'Progression en jeu'));
+    body.append(node('p', 'Aucun lecteur de progression n’est activé pour ce format de sauvegarde. Les champs comme le temps de jeu, le niveau, l’inventaire ou les succès dépendent du jeu et de son format ; ils ne sont pas universels.'));
+    body.append(node('p', 'La fiche complète du jeu (jaquette et métadonnées) sera associée quand la correspondance avec gamelist.xml ou TitleDB sera disponible.'));
+    dialog.append(head, body);
+    dialog.showModal();
+  };
+
+  const afficher = (items) => {
+    list.replaceChildren();
+    if (!items.length) {
+      const empty = node('section', null, 'empty');
+      empty.append(node('p', 'Aucune sauvegarde reconnue dans les racines configurées.'));
+      const settings = node('a', 'Configurer les racines', 'bouton');
+      settings.href = '/admin/gaming';
+      empty.append(settings);
+      list.append(empty);
+      return;
+    }
+    for (const item of items) {
+      const card = node('article', null, 'gaming-save-card');
+      const open = node('button', null, 'gaming-save-open');
+      open.type = 'button';
+      open.append(node('strong', item.title_id), node('span', item.format), node('span', `${item.profiles.join(', ') || 'Profil inconnu'} · ${item.file_count} fichier(s) · ${size(item.size_bytes)}`), node('span', `Modifiée : ${date(item.modified_at)}`));
+      open.addEventListener('click', () => detail(item).catch(error => { status.textContent = error.message || 'Fiche indisponible'; }));
+      card.append(open);
+      list.append(card);
+    }
+  };
+
+  const refresh = async () => {
+    status.textContent = 'Analyse des dossiers…';
+    warnings.replaceChildren();
+    button.disabled = true;
+    try {
+      const response = await fetch('/gaming/api/saves', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Inventaire indisponible.');
+      afficher(result.items || []);
+      status.textContent = `${(result.items || []).length} sauvegarde(s) · index actualisé ${date(result.scanned_at)}`;
+      for (const warning of result.warnings || []) warnings.append(node('p', warning, 'gaming-save-warning'));
+    } catch (error) {
+      list.replaceChildren(node('p', error.message || 'Inventaire indisponible.', 'gaming-save-warning'));
+      status.textContent = 'Échec de l’inventaire';
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  button.addEventListener('click', refresh);
+  refresh();
+})();
