@@ -19,7 +19,8 @@ final class BibliothequeLocale
     {
         $catalogue = $this->catalogue();
         $systemes = [];
-        foreach (new \DirectoryIterator($this->racine()) as $dossier) {
+        foreach ($this->racines() as $index => $racine) {
+        foreach (new \DirectoryIterator($racine) as $dossier) {
             if (!$dossier->isDir() || $dossier->isDot() || str_starts_with($dossier->getFilename(), '.')) {
                 continue;
             }
@@ -30,10 +31,11 @@ final class BibliothequeLocale
             }
             $nombre = count($this->roms($dossier->getPathname(), $entree['extensions']));
             $systemes[] = [
-                'id' => $entree['id'], 'folder' => $id, 'name' => $entree['name'],
-                'aliases' => $entree['aliases'], 'games' => $nombre,
+                'id' => '@'.$index.'|'.$id, 'folder' => '@'.$index.'|'.$id, 'name' => $entree['name'],
+                'aliases' => $entree['aliases'], 'games' => $nombre, 'source' => $index + 1,
                 'ext' => $entree['extensions'], 'custom' => false,
             ];
+        }
         }
 
         return ['systems' => $systemes];
@@ -42,9 +44,9 @@ final class BibliothequeLocale
     /** @return array<string, mixed> */
     public function bibliotheque(): array
     {
-        $racine = $this->racine();
         $catalogue = $this->catalogue();
         $systemes = [];
+        foreach ($this->racines() as $index => $racine) {
         foreach (new \DirectoryIterator($racine) as $dossier) {
             if (!$dossier->isDir() || $dossier->isDot() || str_starts_with($dossier->getFilename(), '.')) {
                 continue;
@@ -54,15 +56,17 @@ final class BibliothequeLocale
             if (null === $entree) {
                 continue;
             }
+            $virtual = '@'.$index.'|'.$id;
             $gamelist = $dossier->getPathname().'/gamelist.xml';
             if (is_file($gamelist)) {
-                $systemes[] = ['id' => $id, 'base' => '/gaming/api/local/file?'.http_build_query(['system' => $id, 'path' => '']) , 'scraped' => true];
+                $systemes[] = ['id' => $virtual, 'base' => '/gaming/api/local/file?'.http_build_query(['system' => $virtual, 'path' => '']) , 'scraped' => true];
                 continue;
             }
             $fichiers = $this->roms($dossier->getPathname(), $entree['extensions']);
             if ([] !== $fichiers) {
-                $systemes[] = ['id' => $id, 'base' => '/gaming/api/local/file?'.http_build_query(['system' => $id, 'path' => '']), 'scraped' => false, 'files' => $fichiers];
+                $systemes[] = ['id' => $virtual, 'base' => '/gaming/api/local/file?'.http_build_query(['system' => $virtual, 'path' => '']), 'scraped' => false, 'files' => $fichiers];
             }
+        }
         }
 
         return ['ok' => true, 'systems' => $systemes];
@@ -72,20 +76,26 @@ final class BibliothequeLocale
     public function jeuParTitleId(string $titleId): ?array
     {
         $titleId = strtoupper(trim($titleId));
-        if (!preg_match('/^[0-9A-F]{16}$/', $titleId) || '' === $this->reglages->racineRoms()) {
+        if (!preg_match('/^[0-9A-F]{16}$/', $titleId) || [] === $this->reglages->racinesRoms()) {
             return null;
         }
         try {
-            $racine = $this->racine();
+            $racines = $this->racines();
         } catch (RuntimeException) {
             return null;
         }
         $matches = [];
-        foreach (new \DirectoryIterator($racine) as $systeme) {
-            if (!$systeme->isDir() || $systeme->isDot() || str_starts_with($systeme->getFilename(), '.') || $systeme->isLink()) {
-                continue;
+        foreach ($racines as $index => $racine) {
+            $dossiers = [];
+            foreach (new \DirectoryIterator($racine) as $systeme) {
+            if ($systeme->isDir() && !$systeme->isLink() && !str_starts_with($systeme->getFilename(), '.')
+                && !in_array(strtolower($systeme->getFilename()), ['save', 'saves', 'sauvegarde', 'sauvegardes'], true)) {
+                $dossiers[$systeme->getFilename()] = $systeme->getPathname();
             }
-            $dossier = $systeme->getPathname();
+            }
+            $dossiers['@root'] = $racine;
+            foreach ($dossiers as $nomSysteme => $dossier) {
+            $nomSysteme = '@'.$index.'|'.(string) $nomSysteme;
             $cheminGamelist = $dossier.'/gamelist.xml';
             if (!is_file($cheminGamelist) || is_link($cheminGamelist) || !is_readable($cheminGamelist)) {
                 continue;
@@ -99,6 +109,13 @@ final class BibliothequeLocale
             }
             foreach ($xml->game as $jeu) {
                 $ids = [strtoupper(trim((string) ($jeu->id ?? ''))), strtoupper(trim((string) ($jeu->titleid ?? ''))), strtoupper(trim((string) ($jeu->title_id ?? '')))];
+                if (!array_filter($ids, static fn ($id) => preg_match('/^[A-F0-9]{16}$/D', $id))) {
+                    preg_match_all('/(?<![A-F0-9])(?:01|04)[A-F0-9]{14}(?![A-F0-9])/', strtoupper((string) $jeu->path), $tokens);
+                    $ids = array_unique($tokens[0]);
+                    if (1 !== count($ids)) {
+                        continue;
+                    }
+                }
                 if (!in_array($titleId, $ids, true)) {
                     continue;
                 }
@@ -111,14 +128,14 @@ final class BibliothequeLocale
                 }
                 $media = [];
                 foreach (['box', 'boxart', 'image', 'thumbnail', 'fanart', 'titleshot', 'marquee', 'wheel', 'screenshot', 'video', 'manual'] as $champMedia) {
-                    $url = $this->urlMediaGamelist($systeme->getFilename(), trim((string) ($jeu->{$champMedia} ?? '')));
+                    $url = $this->urlMediaGamelist($nomSysteme, trim((string) ($jeu->{$champMedia} ?? '')));
                     if ('' !== $url) {
                         $media[$champMedia] = $url;
                     }
                 }
                 $cartes = [];
                 foreach ($jeu->maps->map ?? [] as $carte) {
-                    $url = $this->urlMediaGamelist($systeme->getFilename(), trim((string) ($carte['path'] ?? '')));
+                    $url = $this->urlMediaGamelist($nomSysteme, trim((string) ($carte['path'] ?? '')));
                     if ('' !== $url) {
                         $cartes[] = ['url' => $url, 'title' => trim((string) ($carte['title'] ?? ''))];
                     }
@@ -134,7 +151,7 @@ final class BibliothequeLocale
                     'genre' => trim((string) ($jeu->genre ?? '')),
                     'players' => trim((string) ($jeu->players ?? '')),
                     'rating' => trim((string) ($jeu->rating ?? '')),
-                    'cover' => $this->urlMediaGamelist($systeme->getFilename(), $image),
+                    'cover' => $this->urlMediaGamelist($nomSysteme, $image),
                     'pics' => array_values(array_unique(array_filter(array_map(fn (string $tag): string => $media[$tag] ?? '', ['box', 'boxart', 'image', 'thumbnail', 'fanart', 'titleshot', 'marquee', 'wheel', 'screenshot'])))),
                     'video' => $media['video'] ?? '',
                     'manual' => $media['manual'] ?? '',
@@ -144,12 +161,13 @@ final class BibliothequeLocale
                     'hash' => trim((string) ($jeu->hash ?? '')),
                     'md5' => trim((string) ($jeu->md5 ?? '')),
                     'maps' => $cartes,
-                    'system' => $systeme->getFilename(),
+                    'system' => $nomSysteme,
                     'path' => trim((string) ($jeu->path ?? '')),
                 ];
-                if (array_filter([$fiche['description'], $fiche['developer'], $fiche['publisher'], $fiche['releasedate'], $fiche['genre'], $fiche['players'], $fiche['rating'], $fiche['cover']])) {
+                if (array_filter([$fiche['name'], $fiche['description'], $fiche['developer'], $fiche['publisher'], $fiche['releasedate'], $fiche['genre'], $fiche['players'], $fiche['rating'], $fiche['cover']])) {
                     $matches[] = $fiche;
                 }
+            }
             }
         }
 
@@ -173,23 +191,30 @@ final class BibliothequeLocale
     /** @return array{contenu: string, type: string} */
     public function fichier(string $systeme, string $relatif): array
     {
-        if ('' === $systeme || str_contains($systeme, '/') || str_contains($systeme, '\\') || str_starts_with($systeme, '.')) {
+        $index = 0;
+        if (preg_match('/^@(\d+)\|(.*)$/D', $systeme, $parts)) {
+            $index = (int) $parts[1];
+            $systeme = $parts[2];
+        }
+        $racines = $this->racines();
+        if (!isset($racines[$index]) || '' === $systeme || str_contains($systeme, '/') || str_contains($systeme, '\\') || (str_starts_with($systeme, '.') && '@root' !== $systeme)) {
             throw new RuntimeException('Système invalide.');
         }
-        $racine = $this->racine();
-        $dossier = realpath($racine.'/'.$systeme);
-        if (false === $dossier || !str_starts_with($dossier, $racine.'/')) {
+        $racine = $racines[$index];
+        $dossier = '@root' === $systeme ? $racine : realpath($racine.'/'.$systeme);
+        if (false === $dossier || ($dossier !== $racine && !str_starts_with($dossier, $racine.'/'))) {
             throw new RuntimeException('Système introuvable.');
         }
         $relatif = str_replace('\\', '/', $relatif);
         if (str_contains($relatif, "\0") || preg_match('~(?:^|/)\.\.(?:/|$)~', $relatif) || str_starts_with($relatif, '/')) {
             throw new RuntimeException('Chemin de média invalide.');
         }
-        if ('gamelist.xml' !== $relatif && !str_starts_with($relatif, 'media/')) {
+        $jaquette = preg_match('~^[^./][^/]*/imgs/covers/cover1\.(?:jpg|jpeg|png|webp)$~D', $relatif);
+        if ('gamelist.xml' !== $relatif && !str_starts_with($relatif, 'media/') && !$jaquette) {
             throw new RuntimeException('Seuls les fiches et les médias de la ludothèque sont consultables.');
         }
         $chemin = realpath($dossier.'/'.$relatif);
-        if (false === $chemin || !str_starts_with($chemin, $dossier.'/') || !is_file($chemin)) {
+        if (false === $chemin || !str_starts_with($chemin, $dossier.'/') || !is_file($chemin) || ($jaquette && ($chemin !== $dossier.'/'.$relatif || filesize($chemin) > 10000000))) {
             throw new RuntimeException('Fichier introuvable.');
         }
         $ext = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
@@ -205,12 +230,27 @@ final class BibliothequeLocale
 
     private function racine(): string
     {
-        $racine = realpath($this->reglages->racineRoms());
-        if (false === $racine || !is_dir($racine) || '/' === $racine || '' === $this->reglages->racineRoms()) {
+        $racines = $this->racines();
+        $racine = reset($racines);
+        if (false === $racine) {
             throw new RuntimeException('Le chemin local des ROM n’est pas configuré ou accessible.');
         }
 
-        return rtrim($racine, '/');
+        return $racine;
+    }
+
+    /** @return array<int, string> */
+    private function racines(): array
+    {
+        $racines = [];
+        foreach ($this->reglages->racinesRoms() as $index => $racine) {
+            $reel = realpath($racine);
+            if (false !== $reel && is_dir($reel) && '/' !== $reel && is_readable($reel)) {
+                $racines[$index] = rtrim($reel, '/');
+            }
+        }
+
+        return $racines;
     }
 
     /** @return array<string, array{id: string, name: string, aliases: list<string>, extensions: list<string>}> */

@@ -53,6 +53,7 @@ final class Module extends ModuleAbstrait
         $routes->get('/gaming/api/saves/detail', [GamingController::class, 'apiDetailSauvegarde'], ['nom' => 'gaming.api.sauvegardes.detail', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves/progress', [GamingController::class, 'apiProgressionSauvegarde'], ['nom' => 'gaming.api.sauvegardes.progression', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves/cover', [GamingController::class, 'apiCouvertureSauvegarde'], ['nom' => 'gaming.api.sauvegardes.cover', 'permission' => Permissions::ACCEDER]);
+        $routes->post('/gaming/api/saves/identify', [GamingController::class, 'apiIdentifier'], ['nom' => 'gaming.api.sauvegardes.identifier', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/saves/title-db', [GamingController::class, 'apiSynchroniserTitleDb'], ['nom' => 'gaming.api.sauvegardes.titledb', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/assets/app.js', [GamingController::class, 'javascript'], ['nom' => 'gaming.assets.js', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/nav.js', [GamingController::class, 'javascriptNavigation'], ['nom' => 'gaming.assets.nav', 'permission' => Permissions::ACCEDER]);
@@ -69,6 +70,7 @@ final class Module extends ModuleAbstrait
         $routes->get('/gaming/api/remote/status', [GamingController::class, 'apiStatut'], ['nom' => 'gaming.api.statut', 'permission' => Permissions::ACCEDER]);
         $routes->post('/gaming/api/remote/launch', [GamingController::class, 'apiLancer'], ['nom' => 'gaming.api.lancer', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/edit/status', [GamingController::class, 'apiEditStatus'], ['nom' => 'gaming.api.edit.status', 'permission' => Permissions::CONFIGURER]);
+        $routes->post('/gaming/api/edit/toggle', [GamingController::class, 'apiEditionBasculer'], ['nom' => 'gaming.api.edit.toggle', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/api/edit/manual', [GamingController::class, 'apiEditManual'], ['nom' => 'gaming.api.edit.manual', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/api/scrap/options', [GamingController::class, 'apiScrapOptions'], ['nom' => 'gaming.api.scrap.options', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/api/scrap/status', [GamingController::class, 'apiScrapStatus'], ['nom' => 'gaming.api.scrap.status', 'permission' => Permissions::CONFIGURER]);
@@ -80,6 +82,7 @@ final class Module extends ModuleAbstrait
         $routes->post('/gaming/api/edit/rescrape', [GamingController::class, 'apiRescrape'], ['nom' => 'gaming.api.edit.rescrape', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/edit/media-delete', [GamingController::class, 'apiMediaDelete'], ['nom' => 'gaming.api.edit.media_delete', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/edit/upload', [GamingController::class, 'apiUploadMedia'], ['nom' => 'gaming.api.edit.upload', 'permission' => Permissions::CONFIGURER]);
+        $routes->post('/gaming/api/scrap/translate', [GamingController::class, 'apiTraduire'], ['nom' => 'gaming.api.scrap.traduire', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/start', [GamingController::class, 'apiScrapStart'], ['nom' => 'gaming.api.scrap.start', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/stop', [GamingController::class, 'apiScrapStop'], ['nom' => 'gaming.api.scrap.stop', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/estimate', [GamingController::class, 'apiScrapEstimate'], ['nom' => 'gaming.api.scrap.estimate', 'permission' => Permissions::CONFIGURER]);

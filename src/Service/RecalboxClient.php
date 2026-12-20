@@ -228,7 +228,9 @@ final class RecalboxClient
 
     private function verifierEffetAutorise(): void
     {
-        if (!$this->garde->autorise(Effet::ServiceExterne)) {
+        if (!(method_exists($this->garde, 'autoriseServiceExterne')
+                ? $this->garde->autoriseServiceExterne('gaming')
+                : $this->garde->autorise(Effet::ServiceExterne))) {
             throw new RuntimeException('Les connexions à Recalbox sont désactivées par la politique d’effets de cet environnement Portal.');
         }
     }
