@@ -19,8 +19,8 @@
 #       éditeur, genre, joueurs, note, jaquette, capture, et titre français
 #       lorsque IGDB le connaît. Indispensable pour les consoles récentes.
 #    3. Traduction automatique en français des descriptions restées en
-#       anglais : DeepL si une clé est fournie, sinon Argos Translate (hors
-#       ligne) s'il est installé, sinon la description reste en anglais.
+#       anglais avec Argos Translate hors ligne, puis DeepL si nécessaire
+#       et configuré. Sans traduction disponible, le texte original reste affiché.
 #
 #  Systèmes : la liste (nom, extensions, identifiants ScreenScraper et IGDB)
 #  vient de app/systemlist.xml, le référentiel du projet.
@@ -119,13 +119,13 @@ FOLDER_TAGS = ["path", "name", "desc", "image"]
 
 # Sous-dossier de media/ pour chaque type de média
 # balises écrites seulement si elles ont une valeur (corrections manuelles faites depuis l'interface web)
-EXTRA_TAGS = ["region", "lang", "favorite", "hidden", "fanart", "titleshot", "marquee", "wheel", "boxart", "screenshot"]
+EXTRA_TAGS = ["titleid", "region", "lang", "favorite", "hidden", "fanart", "titleshot", "marquee", "wheel", "boxart", "screenshot"]
 
 MEDIA_DIRS = {"image": "images", "box": "boxes", "thumbnail": "wheels",
               "video": "videos", "manual": "manuals"}
 
 # Dossiers jamais parcourus à la recherche de jeux
-IGNORED_DIRS = {"media", "images", "videos", "manuals", "boxes", "wheels",
+IGNORED_DIRS = {"sauvegarde", "sauvegardes", "save", "saves", "imgs", "media", "images", "videos", "manuals", "boxes", "wheels",
                 "downloaded_images", "downloaded_videos", "snap", "snaps"}
 
 # Extensions jamais considérées comme des jeux (systèmes sans liste dédiée)
@@ -765,54 +765,41 @@ def parse_igdb(game):
 # -----------------------------------------------------------------------------
 
 class Translator:
-    """Traduit en français les descriptions anglaises.
-
-    Modes : 'deepl' (clé API gratuite, meilleure qualité), 'argos'
-    (hors ligne, pip install argostranslate), 'auto' (DeepL si une clé est
-    fournie, sinon Argos s'il est installé) ou 'aucune'."""
+    """En mode automatique, privilégier la traduction locale, puis DeepL si configuré."""
 
     def __init__(self, mode, deepl_key, session):
         self.session = session
         self.deepl_key = deepl_key
-        mode = (mode or "auto").lower()
-        if mode == "auto":
-            mode = "deepl" if deepl_key else ("argos" if self._argos_ready() else "aucune")
-        elif mode == "argos" and not self._argos_ready():
-            print("  ! Argos Translate indisponible : traduction désactivée.")
-            mode = "aucune"
-        elif mode == "deepl" and not deepl_key:
-            print("  ! Pas de clé DeepL : traduction désactivée.")
-            mode = "aucune"
-        self.mode = mode
-
-    def _argos_ready(self):
-        """Vérifie qu'Argos est installé et que le modèle anglais -> français
-        est présent ; le télécharge une fois si besoin."""
-        try:
-            import argostranslate.package
-            import argostranslate.translate
-        except ImportError:
-            return False
-        try:
-            langs = {l.code: l for l in argostranslate.translate.get_installed_languages()}
-            if "en" in langs and "fr" in langs and langs["en"].get_translation(langs["fr"]):
-                return True
-            print("  Téléchargement du modèle Argos anglais -> français...")
-            argostranslate.package.update_package_index()
-            pkg = next(p for p in argostranslate.package.get_available_packages()
-                       if p.from_code == "en" and p.to_code == "fr")
-            argostranslate.package.install_from_path(pkg.download())
-            return True
-        except Exception as exc:
-            print(f"  ! Modèle Argos indisponible ({exc}).")
-            return False
+        self.mode = (mode or "auto").lower()
+        self.fallback = self.mode == "auto" and bool(deepl_key)
+        self.local = None
+        if self.mode in ("auto", "argos"):
+            try:
+                from argostranslate.translate import get_installed_languages
+                langs = {lang.code: lang for lang in get_installed_languages()}
+                self.local = langs["en"].get_translation(langs["fr"])
+            except Exception:
+                self.local = None
+            self.mode = "argos" if self.local else ("deepl" if self.fallback else "aucune")
+            if not self.local:
+                print("  ! Argos anglais-français indisponible. Traduction : " + self.mode)
+        if self.mode == "deepl" and not deepl_key:
+            self.mode = "aucune"
 
     def translate(self, text):
-        """Renvoie (texte traduit, moteur utilisé), ou (texte, None) si la
-        traduction est désactivée ou a échoué."""
         if not text or self.mode == "aucune":
             return text, None
-        if self.mode == "deepl":
+        if self.mode == "argos":
+            try:
+                translated = self.local.translate(text)
+                if translated and translated.strip():
+                    return translated, "Argos"
+            except Exception:
+                pass
+            if not self.fallback:
+                return text, None
+            print("  ! Traduction Argos impossible, essai avec DeepL.")
+        if self.deepl_key:
             host = "api-free.deepl.com" if self.deepl_key.endswith(":fx") else "api.deepl.com"
             try:
                 r = self.session.post(f"https://{host}/v2/translate", timeout=60,
@@ -820,17 +807,16 @@ class Translator:
                                       data={"text": text, "source_lang": "EN", "target_lang": "FR"})
                 if r.status_code == 456:
                     print("  ! Quota DeepL atteint : traduction désactivée.")
-                    self.mode = "aucune"
+                    self.fallback = False
+                    if self.mode == "deepl":
+                        self.mode = "aucune"
                     return text, None
                 r.raise_for_status()
-                return r.json()["translations"][0]["text"], "DeepL"
+                translated = r.json()["translations"][0]["text"]
+                return (translated, "DeepL") if translated else (text, None)
             except (requests.RequestException, KeyError, ValueError, IndexError):
                 return text, None
-        try:
-            import argostranslate.translate
-            return argostranslate.translate.translate(text, "en", "fr"), "Argos"
-        except Exception:
-            return text, None
+        return text, None
 
 
 # -----------------------------------------------------------------------------
@@ -964,9 +950,7 @@ def scrape_game(rom, system_dir, ctx, forced=None):
         english, origin = (ss.get("desc_en"), "ScreenScraper") if ss.get("desc_en") \
             else (ig.get("desc_en"), "IGDB")
         if english:
-            text, engine = ctx["translator"].translate(english)
-            meta["desc"] = text
-            desc_src = f"{origin} (traduit par {engine})" if engine else f"{origin} (anglais)"
+            meta["desc"], desc_src = english, origin
         else:
             desc_src = "aucune"
 
@@ -1120,6 +1104,77 @@ def target_gamelist(system_dir, keep_existing):
     return out
 
 
+def switch_catalog(system_dir):
+    """Résolution par Title ID, sans envoyer les chemins locaux ou les sauvegardes."""
+    import rom_catalog
+    import saves_catalog
+    root = system_dir.parent
+    paths = rom_catalog.lookup(root, [])["paths"]
+    ids = set(paths.values())
+    local = rom_catalog.lookup(root, ids)["items"]
+    db = saves_catalog.lookup(ids)["items"]
+    return paths, local, db
+
+
+def switch_metadata(rom, system_dir, catalog, meta, report):
+    import saves_catalog
+    from urllib.parse import parse_qs, urlsplit
+    paths, local, db = catalog
+    tid = paths.get(rom.relative_to(system_dir.parent).as_posix())
+    if not tid:
+        return
+    meta["titleid"] = tid
+    sources = [meta["source"]] if meta.get("source") else []
+    for label, game in (("ROM", local.get(tid)), ("TitleDB", db.get(tid))):
+        if not game:
+            continue
+        if not sources and game.get("name"):
+            meta["name"] = game["name"]
+            report["source_titre"] = label
+        if not meta.get("desc") and game.get("description"):
+            meta["desc"] = game["description"]
+            report["source_description"] = label
+        for key in ("developer", "publisher", "genre", "players", "releasedate", "rating"):
+            if not meta.get(key) and game.get(key):
+                meta[key] = game[key]
+        sources.append(label)
+    date = str(meta.get("releasedate") or "")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        meta["releasedate"] = date.replace("-", "") + "T000000"
+    meta["source"] = report["sources"] = " + ".join(sources)
+    report["titre"] = meta["name"]
+    # Les illustrations du catalogue et les jaquettes locales sont complémentaires.
+    for kind, record in (("box", local.get(tid)), ("image", db.get(tid))):
+        if meta.get(kind) or not record or not record.get("cover"):
+            continue
+        try:
+            if kind == "box":
+                rel = parse_qs(urlsplit(record["cover"]).query)["path"][0]
+                src = system_dir / rel
+                if src.resolve() != src or system_dir not in src.parents or not src.is_file():
+                    continue
+            else:
+                saves_catalog.download_cover(tid, record["cover"])
+                src = saves_catalog._paths()[0].parent / "title-covers" / (tid + ".img")
+            if src.stat().st_size > 10000000:
+                continue
+            data = src.read_bytes()
+            ext = "jpg" if data.startswith(bytes.fromhex("ffd8ff")) else "png" if data.startswith(bytes.fromhex("89504e470d0a1a0a")) else "webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else ""
+            if not ext:
+                continue
+            dest = system_dir / "media" / MEDIA_DIRS[kind] / (tid + "-" + hashlib.sha256(data).hexdigest()[:12] + "." + ext)
+            if dest.resolve() != dest:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.exists():
+                with dest.open("xb") as f:
+                    f.write(data)
+            if dest.read_bytes() == data:
+                meta[kind] = "./" + dest.relative_to(system_dir).as_posix()
+        except (OSError, ValueError, requests.RequestException) as exc:
+            print(f"  ! Illustration {tid} indisponible ({type(exc).__name__})")
+
+
 def process_system(system_dir, ctx, report_rows):
     """Traite un dossier système : liste les jeux, les scrape (ou les reprend
     du cache), puis écrit gamelist.xml ou new.gamelist.xml."""
@@ -1148,11 +1203,19 @@ def process_system(system_dir, ctx, report_rows):
     if ctx["igdb"].enabled and not ctx["igdb_platform"]:
         print("  - Plateforme IGDB non définie : étape 2 ignorée (champ igdb de app/systems-info.json).")
 
+    catalog = switch_catalog(system_dir) if folder in {"switch", "switch2"} else None
     manual = load_manual(folder)
     if ctx["overwrite_manual"] and forced_map:             # « écraser aussi mes corrections » pour les jeux re-scrappés
         for key in forced_map:
             manual["games"].pop(key, None)
         save_manual(folder, manual)
+    import descriptions
+    import gamelist_edit as edit
+    gl = system_dir / "gamelist.xml"
+    previous = {}
+    if gl.is_file() and not gl.is_symlink():
+        previous = {edit.norm_rel(g.findtext("path") or ""): g.findtext("desc") or ""
+                    for g in edit.read_tree(gl).getroot().findall("game")}
     root = ET.Element("gameList")
     add_provider(root, display)
     try:
@@ -1164,8 +1227,14 @@ def process_system(system_dir, ctx, report_rows):
                 tag = "cache"
             else:
                 meta, report = scrape_game(rom, system_dir, ctx, forced_map.get(key))
+                if catalog:
+                    switch_metadata(rom, system_dir, catalog, meta, report)
                 cache[rel] = {"meta": meta, "report": report}
                 tag = meta["source"] or "aucune source"
+            if "desc" not in manual["games"].get(key, {}) and (not forced_map or key in forced_map):
+                descriptions.resolve(meta, report, previous.get(key, ""), ctx["translator"])
+            elif key in previous and key not in forced_map and forced_map:
+                meta = dict(meta, desc=previous[key])
             meta = apply_manual(dict(meta), manual["games"].get(key))
             print(f"  [{i}/{len(roms)}] {rel} -> {meta['name']} ({tag}{', corrigé à la main' if key in manual['games'] else ''})")
             add_game(root, meta)
@@ -1173,6 +1242,9 @@ def process_system(system_dir, ctx, report_rows):
     finally:
         save_cache(folder, cache)  # conservé même en cas d'interruption
 
+    if catalog:
+        root.find("provider/database").text = " + ".join(sorted({source for game in root.findall("game") for source in game.get("source", "").split(" + ") if source}))
+        root.find("provider/web").text = "https://github.com/blawar/titledb" if "TitleDB" in root.findtext("provider/database") else ""
     add_folders(root, system_dir, roms, display)
     out = target_gamelist(system_dir, ctx["keep_existing"])
     write_gamelist(root, out)
@@ -1304,7 +1376,7 @@ def run_test(service, cfg, session):
         if service == "screenscraper":
             ss = ScreenScraper(cfg, session)
             if not ss.enabled:
-                return out(False, "Identifiants développeur (devid / devpassword) non renseignés.")
+                return out(False, "L’API ScreenScraper exige un identifiant et un mot de passe développeur. Le compte utilisateur seul ne suffit pas ; les autres sources de scraping restent utilisables.")
             code, data = ss.ping()
             if code == 200:
                 q = ss.quota()
@@ -1520,7 +1592,7 @@ def load_overrides(path):
         ids = {k: str(it.get(k) or "").strip() for k in ("screenscraper", "igdb")}
         if not it.get("system") or not it.get("file") or not (any(v.isdigit() for v in ids.values()) or it.get("rescrape")):
             continue
-        out.setdefault(str(it["system"]).lower(), {})[nfc(str(it["file"]))] = {k: v for k, v in ids.items() if v.isdigit()}
+        out.setdefault(str(it["system"]).lower(), {})[nfc(str(it["file"]).removeprefix("./"))] = {k: v for k, v in ids.items() if v.isdigit()}
     return out
 
 
@@ -1578,7 +1650,7 @@ def main():
     translator = Translator(args.translator, cfg["deepl_key"], session)
 
     print(f"Roms        : {roms_root}")
-    print(f"Étape 1     : ScreenScraper {'activé' if ss.enabled else 'désactivé (pas d identifiants développeur)'}")
+    print(f"Étape 1     : ScreenScraper {'activé' if ss.enabled else 'désactivé (identifiants développeur requis)'}")
     print(f"Étape 2     : IGDB {'activé' if igdb.enabled else 'désactivé'}")
     print(f"Étape 3     : traduction {translator.mode}")
     if args.new_only:

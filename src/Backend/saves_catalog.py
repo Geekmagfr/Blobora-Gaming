@@ -219,7 +219,7 @@ def synchronize(ids):
 def download_cover(title_id, url):
     title_id = str(title_id or "").upper()
     parsed = urlparse(str(url or ""))
-    if not re.fullmatch(r"[0-9A-F]{16}", title_id) or parsed.scheme != "https" or parsed.hostname != "img-eshop.cdn.nintendo.net":
+    if not re.fullmatch(r"[0-9A-F]{16}", title_id) or parsed.scheme != "https" or parsed.netloc not in {"img-eshop.cdn.nintendo.net", "images.igdb.com"}:
         raise ValueError("La jaquette TitleDB ne provient pas de la source autorisée.")
     database, _, _ = _paths()
     folder = database.parent / "title-covers"

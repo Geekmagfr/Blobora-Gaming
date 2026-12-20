@@ -25,3 +25,94 @@
 @media(max-width:680px){.gaming-settings .gaming-unmatched-row{grid-template-columns:1fr 1fr}.gaming-settings .gaming-unmatched-row strong,.gaming-settings .gaming-unmatched-row small{grid-column:1/-1}}
 
 .gaming-settings .gaming-clear-secret{display:inline-flex;align-items:center;gap:4px;color:var(--g-muted);font-size:13px}
+
+/* Interface Gaming, indépendante du thème du portail */
+:is(.gaming-module,.gaming-settings) {
+  --bg:#0b1624; --surface:#182e43; --chip:#254560; --line:#42617b;
+  --text:#f4f9ff; --muted:#c0d4e6; --accent:#74d7ff; --star:#ffd476;
+  --g-bg:var(--bg); --g-surface:var(--surface); --g-line:var(--line);
+  --g-text:var(--text); --g-muted:var(--muted); --g-accent:var(--accent);
+  color-scheme:dark; color:var(--text);
+  background:radial-gradient(ellipse 85% 420px at 90% 0,#21567a,transparent),linear-gradient(145deg,#132b42,#091420 65%);
+  border-radius:14px; line-height:1.55; accent-color:var(--accent);
+}
+.gaming-settings {padding:clamp(14px,3vw,36px);max-width:1120px}
+.gaming-settings * {box-sizing:border-box}
+:is(.gaming-module,.gaming-settings) :is(h1,h2,h3,h4,label,legend,strong,summary,dd,.name) {color:#f5fbff}
+:is(.gaming-module,.gaming-settings) :is(p,small,dt,li) {color:#c6dbec}
+:is(.gaming-module,.gaming-settings) :is(a:not(.btn),legend) {color:#84dfff;font-weight:650}
+:is(.gaming-module,.gaming-settings) :is(code,pre,td,th,option,dialog) {background:#112338;color:#ecf7ff}
+:is(.gaming-module,.gaming-settings) :is(input:not([type=checkbox]),textarea,select) {
+  background:#091827;color:#f5fbff;border:1px solid #587b96;border-radius:6px;padding:10px 12px;font:inherit;
+}
+:is(.gaming-module,.gaming-settings) ::placeholder {color:#acbfd2;opacity:1}
+.gaming-settings :is(form,section)>:is(input:not([type=checkbox]),select) {width:100%}
+.gaming-settings>form,.gaming-settings>section,.gaming-settings #root-picker {
+  border:1px solid #34516b;border-top:3px solid #46bbef;border-radius:10px;background:#14283c;
+  padding:clamp(14px,2.4vw,28px);margin-block:22px;overflow-wrap:anywhere;overflow-x:auto;
+}
+.gaming-settings #root-picker {width:min(540px,92vw);margin:auto;max-height:85vh}
+.gaming-settings #root-picker::backdrop {background:#030b16cc}
+.gaming-settings fieldset {min-width:0;background:#0e2032}
+.gaming-settings label {font-weight:600;margin-top:16px}
+.gaming-settings h1 {font-size:clamp(26px,3vw,38px);letter-spacing:-.03em;margin:12px 0}
+.gaming-settings h2 {margin-top:0;font-size:22px}
+.gaming-settings form>p {font-size:.92rem;margin:6px 0 18px}
+.gaming-settings .bouton,.gaming-module .btn {background:#265175;color:#f3fbff;border-radius:6px;font-weight:600;padding:10px 15px}
+.gaming-settings :is([type=submit],#browse-roots,#root-add,#gaming-saves-refresh),.gaming-module .btn.primary,.gaming-module .seg .btn[aria-pressed=true],.gaming-module .btn[aria-pressed=true] {
+  background:linear-gradient(110deg,#83e4ff,#51afff);color:#061729;font-weight:750
+}
+.gaming-settings .bouton:hover,.gaming-module .btn:hover {background:#a3e6ff;color:#081828}
+:is(.gaming-module,.gaming-settings) :focus-visible {outline:3px solid #ffe083;outline-offset:3px}
+.gaming-settings .root-row {display:flex;align-items:center;justify-content:space-between;gap:12px;background:#1d3952;padding:8px 12px;margin:6px 0;border-radius:6px}
+.gaming-settings #root-dirs {display:grid;gap:4px;max-height:45vh;overflow:auto}
+.gaming-settings #root-dirs button {text-align:left;margin:0}
+.gaming-settings :is(.gaming-save-warning,.erreurs,.erreurs p),.gaming-module :is(.errs,.emsg.bad) {background:#46212c;color:#ffced0}
+.gaming-module .emsg.ok {color:#92efbd}
+.gaming-module .gaming-header {background:linear-gradient(100deg,#123049,#20577b);padding:18px;border-radius:12px 12px 0 0}
+.gaming-module .card,.gaming-settings .gaming-save-card {border-radius:8px;background:linear-gradient(150deg,#244561,#112439);box-shadow:0 6px 16px #020a1540}
+.gaming-settings .gaming-save-open {background:transparent;color:#fff}
+.gaming-module .card:hover,.gaming-settings .gaming-save-card:hover {border-color:#77d9ff;box-shadow:0 0 16px #41baff42}
+@media(max-width:680px){.gaming-module .gaming-header{position:static}.gaming-settings .root-row{flex-wrap:wrap}.gaming-saves-list{grid-template-columns:1fr}}
+.gaming-settings #sauvegardes-switch {scroll-margin-top:7rem}
+.gaming-saves-list .empty {grid-column:1/-1;text-align:center;background:#14283c;border:1px solid #42617b;border-radius:10px;padding:24px 12px}
+.gaming-saves-list .empty p {margin:0 0 12px}
+.gaming-saves-list .empty a.bouton {display:inline-block;background:linear-gradient(110deg,#83e4ff,#51afff);color:#061729;text-decoration:none}
+.gaming-saves-list .empty a.bouton:hover {background:#a3e6ff}
+/* Le mode TV occupe aussi la fenêtre lors d’une ouverture par URL directe. */
+body:has(.gaming-module.couch) {overflow:hidden}
+.gaming-module.couch {position:fixed;inset:0;z-index:10000;width:100%;height:100dvh;max-width:none;overflow:auto;overscroll-behavior:contain;border-radius:0}
+.gaming-module.couch .empty {grid-column:1/-1}
+.gaming-module.couch #couchbar {background:#132d45}
+@media(max-width:720px){.gaming-module.couch #couchbar .legend{display:none}}
+
+.gaming-settings [hidden] {display:none!important}
+.gaming-tabs {display:flex;gap:6px;flex-wrap:wrap;margin-top:20px}
+.gaming-tabs [role=tab] {flex:1 1 auto;padding:13px 15px;border:1px solid #40617c;border-radius:7px;background:#13283b;color:#d4e5f6;font:inherit;font-weight:650;cursor:pointer}
+.gaming-tabs [role=tab]:hover {background:#235276;color:white}
+.gaming-tabs [role=tab][aria-selected=true] {background:linear-gradient(110deg,#83e4ff,#51afff);color:#061729;border-color:transparent}
+.gaming-settings>[role=tabpanel] {margin:12px 0 0;scroll-margin-top:14rem}
+.gaming-settings [data-source] input:not([type=checkbox]) {width:100%}
+.gaming-settings [data-source] p {font-size:.92rem;margin:6px 0 18px}
+.gaming-settings [role=tabpanel]>label:first-of-type {margin-top:0}
+.gaming-settings #library-tools details {border:1px solid #416583;border-radius:8px;margin:10px 0;background:#102338}
+.gaming-settings #library-tools summary {color:#dcf4ff;cursor:pointer;font-weight:650;padding:14px 18px}
+.gaming-settings #library-tools details[open] summary {background:#21435f}
+.gaming-settings #library-tools fieldset {border:0;margin:0}
+.gaming-settings #library-tools fieldset:disabled {opacity:.8}
+.gaming-settings #library-tools fieldset:disabled button {cursor:not-allowed}
+@media(max-width:680px){.gaming-tabs{display:grid;grid-template-columns:1fr}.gaming-tabs [role=tab]{padding:10px;text-align:left}}
+.gaming-save-open .gaming-save-cover {width:100%;height:220px;object-fit:contain;background:#0b1927;margin:0 0 8px}
+.gaming-identification {padding:12px 16px;margin:12px 0;border:1px solid #42617b;border-radius:8px}
+.gaming-identification summary {cursor:pointer;color:#86deff;font-weight:650}
+.gaming-identification input {width:100%}
+.gaming-saves .car {display:flex;gap:8px;overflow:auto}
+.gaming-saves .car :is(img,video) {max-width:95%;max-height:300px;object-fit:contain}
+.gaming-module .gaming-game-tabs {display:flex;gap:8px;padding:8px 22px 0;border-bottom:1px solid var(--line)}
+.gaming-module .gaming-game-tabs [role=tab][aria-selected=true] {background:var(--accent);color:#fff}
+.gaming-module .gaming-linked-saves-panel {padding-top:16px}
+.gaming-module .gaming-linked-save {background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.gaming-module .gaming-linked-save h4,.gaming-module .gaming-linked-save-slot h5 {margin:0 0 8px}
+.gaming-module .gaming-linked-save dl {margin:8px 0 14px}
+.gaming-module .gaming-linked-save-slot {border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.gaming-module .gaming-linked-save-progress ul {margin:4px 0 10px;padding-left:22px}

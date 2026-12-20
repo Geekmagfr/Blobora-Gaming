@@ -20,14 +20,69 @@ final class GestionnaireSauvegardes
     ) {
     }
 
-    /** @return array{ok: bool, items: list<array<string, mixed>>, scanned_at: string, warnings: list<string>} */
-    public function inventorier(): array
+    public static function autorise(string $path): bool
     {
-        $items = [];
+        return !str_contains($path, "\0") && preg_match('~^/(mnt|media)/.+~D', $path)
+            && realpath($path) === $path && is_dir($path) && is_readable($path);
+    }
+
+    private function sources(array $roots): iterable
+    {
+        foreach ($roots as $key => $path) {
+            $format = explode(':', (string) $key)[0];
+            if ('auto' !== $format) {
+                yield [$format, $path];
+                continue;
+            }
+            if ('save' === basename($path) || $this->dossierReel($path.'/save')) {
+                yield ['nx2apple', $path];
+            }
+            yield ['nxnative', $path];
+            yield ['nxplay', $path];
+        }
+    }
+
+    public function compter(string $key, string $path): ?int
+    {
+        if (!is_dir($path) || !is_readable($path)) {
+            return null;
+        }
+        $ids = [];
+        try {
+            foreach ($this->sources([$key => $path]) as [$format, $root]) {
+                foreach ($this->repertoiresSauvegarde($format, $root) as $entry) {
+                    $ids[$entry['title_id']] = true;
+                }
+            }
+        } catch (RuntimeException) {
+            return null;
+        }
+        return count($ids);
+    }
+
+    public function parcourir(string $path): array
+    {
+        if ('' === $path) {
+            return ['dirs' => array_values(array_filter(['/mnt', '/media'], 'is_dir'))];
+        }
+        if (!in_array($path, ['/mnt', '/media'], true) && !self::autorise($path)) {
+            return ['error' => 'Dossier inaccessible.'];
+        }
+        $dirs = [];
+        foreach (@scandir($path) ?: [] as $name) {
+            if (!str_starts_with($name, '.') && self::autorise($path.'/'.$name)) {
+                $dirs[] = $path.'/'.$name;
+            }
+        }
+        return ['dirs' => $dirs, 'count' => self::autorise($path) ? $this->compter('auto', $path) : null];
+    }
+
+    private function recenser(): array
+    {
         $entrees = [];
         $vus = [];
         $warnings = [];
-        foreach ($this->reglages->racinesSauvegardes() as $format => $racine) {
+        foreach ($this->sources($this->reglages->racinesSauvegardes()) as [$format, $racine]) {
             if (!isset(self::FORMATS[$format])) {
                 continue;
             }
@@ -50,6 +105,59 @@ final class GestionnaireSauvegardes
                 $warnings[] = self::FORMATS[$format].' : '.$e->getMessage();
             }
         }
+        return [$entrees, $warnings];
+    }
+
+    private function contientFichier(string $dossier, int $niveau = 0): bool
+    {
+        foreach ($this->enfants($dossier) as $nom => $chemin) {
+            if (str_starts_with((string) $nom, '.')) {
+                continue;
+            }
+            if (is_file($chemin) || (is_dir($chemin) && $niveau < 6 && $this->contientFichier($chemin, $niveau + 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function presence(bool $local): array
+    {
+        [$entrees, $warnings] = $this->recenser();
+        $ids = [];
+        foreach ($entrees as $entree) {
+            foreach ($entree['scan_paths'] as $path) {
+                try {
+                    if ($this->contientFichier($path)) {
+                        $ids[$entree['title_id']] = true;
+                        break;
+                    }
+                } catch (RuntimeException $e) {
+                    $warnings[] = $e->getMessage();
+                }
+            }
+        }
+        $paths = [];
+        if ($local) {
+            foreach ($this->reglages->racinesRoms() as $index => $root) {
+                try {
+                    foreach ($this->worker->appeler('rom-catalog', $root, ['root_index' => $index])['paths'] ?? [] as $path => $id) {
+                        $paths['@'.$index.'|'.$path] = $id;
+                    }
+                } catch (RuntimeException) {
+                    // Les identifiants explicites des fichiers et des gamelists restent utilisables.
+                }
+            }
+        }
+        return ['ok' => true, 'ids' => array_map('strval', array_keys($ids)), 'paths' => $paths,
+            'complete' => !$warnings && [] !== $this->reglages->racinesSauvegardes()];
+    }
+
+    /** @return array{ok: bool, items: list<array<string, mixed>>, scanned_at: string, warnings: list<string>} */
+    public function inventorier(): array
+    {
+        $items = [];
+        [$entrees, $warnings] = $this->recenser();
         $titleDb = [];
         $titleDbDisponible = false;
         if ([] !== $entrees) {
@@ -61,8 +169,29 @@ final class GestionnaireSauvegardes
                 $warnings[] = 'TitleDB : '.$e->getMessage();
             }
         }
+        $roms = [];
+        if ($entrees) {
+            foreach ($this->reglages->racinesRoms() as $index => $root) {
+                try {
+                    $catalogue = $this->worker->appeler('rom-catalog', $root, [
+                        'ids' => array_values(array_unique(array_column($entrees, 'title_id'))),
+                        'root_index' => $index,
+                    ]);
+                    if (empty($catalogue['ok'])) {
+                        throw new RuntimeException($catalogue['error'] ?? 'Catalogue ROM indisponible.');
+                    }
+                    $roms += $catalogue['items'];
+                } catch (RuntimeException $e) {
+                    $warnings[] = 'ROM : '.$e->getMessage();
+                }
+            }
+        }
+        $fiches = [];
         foreach ($entrees as $entree) {
-            $jeu = $this->bibliotheque->jeuParTitleId($entree['title_id']) ?? ($titleDb[$entree['title_id']] ?? null);
+            $id = $entree['title_id'];
+            $fiches[$id] ??= $this->fusionner($this->bibliotheque->jeuParTitleId($id) ?? [], $roms[$id] ?? [],
+                $titleDb[$id] ?? [], $this->reglages->identification($id));
+            $jeu = $fiches[$id] ?: null;
             $item = $this->resume($entree['format'], $entree['title_id'], $entree['save_path'], $entree['profiles'], $entree['scan_paths'], is_array($jeu) ? $jeu : null, $titleDbDisponible);
             $item['_reader_paths'] = $entree['scan_paths'];
             $items[] = $item;
@@ -76,6 +205,37 @@ final class GestionnaireSauvegardes
         unset($item);
 
         return $resultat;
+    }
+
+    private function fusionner(array $xml, array $rom, array $db, array $choix): array
+    {
+        $sources = [$xml, $rom, $db, $choix];
+        $fiche = [];
+        foreach ($sources as $source) {
+            if (!empty($source['name']) && !isset($fiche['name'])) {
+                $fiche['source'] = $source['source'];
+            }
+            if (!empty($source['cover']) && !isset($fiche['cover'])) {
+                $fiche['cover_source'] = $source['source'];
+            }
+            unset($source['source']);
+            $fiche += array_filter($source, static fn ($v) => !in_array($v, ['', null, []], true));
+        }
+        if ($choix) {
+            $fiche['association'] = $choix['source'];
+        }
+        return $fiche;
+    }
+
+    public function chercherIgdb(string $id, string $nom): array
+    {
+        $resultat = $this->worker->appeler('scrap-identify', '', [
+            'name' => $nom, 'platform' => str_starts_with($id, '04') ? 'Nintendo Switch 2' : 'Nintendo Switch',
+        ]);
+        if (empty($resultat['ok'])) {
+            throw new RuntimeException($resultat['error'] ?? 'IGDB indisponible.');
+        }
+        return $resultat['game'];
     }
 
     /** @return array<string, mixed>|null */
@@ -154,21 +314,17 @@ final class GestionnaireSauvegardes
             $base = basename($racine);
             if ('save' === $base) {
                 $titre = basename(dirname($racine));
-                if (preg_match('/^[0-9a-f]{16}$/i', $titre) && $this->dossierReel($racine)) {
-                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $racine, 'profiles' => ['Principal'], 'scan_paths' => [$racine]];
+                if (preg_match('/^[0-9a-f]{16}$/i', (string) $titre) && $this->dossierReel($racine)) {
+                    $resultat[] = ['title_id' => strtoupper((string) $titre), 'save_path' => $racine, 'profiles' => ['Principal'], 'scan_paths' => [$racine]];
                 } else {
-                    foreach ($this->enfants(dirname($racine)) as $nom => $chemin) {
-                        if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
-                            $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal'], 'scan_paths' => [$chemin.'/save']];
-                        }
-                    }
+                    $this->ajouterDossiersTitre($resultat, $racine);
                 }
-            } elseif (is_dir($racine.'/save')) {
+            } elseif ($this->dossierReel($racine.'/save')) {
                 $this->ajouterDossiersTitre($resultat, $racine.'/save');
             } else {
                 foreach ($this->enfants($racine) as $nom => $chemin) {
-                    if (preg_match('/^[0-9a-f]{16}$/i', $nom) && $this->dossierReel($chemin.'/save')) {
-                        $resultat[] = ['title_id' => strtoupper($nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal'], 'scan_paths' => [$chemin.'/save']];
+                    if (preg_match('/^[0-9a-f]{16}$/i', (string) $nom) && $this->dossierReel($chemin.'/save')) {
+                        $resultat[] = ['title_id' => strtoupper((string) $nom), 'save_path' => $chemin.'/save', 'profiles' => ['Principal'], 'scan_paths' => [$chemin.'/save']];
                     }
                 }
             }
@@ -177,8 +333,8 @@ final class GestionnaireSauvegardes
                 $this->ajouterDossierNxnative($resultat, basename($racine), $racine);
             } else {
                 foreach ($this->enfants($racine) as $nom => $chemin) {
-                    if (preg_match('/^[0-9a-f]{16}$/i', $nom) && is_dir($chemin)) {
-                        $this->ajouterDossierNxnative($resultat, $nom, $chemin);
+                    if (preg_match('/^[0-9a-f]{16}$/i', (string) $nom) && is_dir($chemin)) {
+                        $this->ajouterDossierNxnative($resultat, (string) $nom, $chemin);
                     }
                 }
             }
@@ -195,8 +351,8 @@ final class GestionnaireSauvegardes
             }
             foreach ($candidats as $titre => $build) {
                 $save = $build.'/run/save';
-                if ($this->dossierReel($save)) {
-                    $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $save, 'profiles' => ['Principal'], 'scan_paths' => [$save]];
+                if ($this->dossierReel($build.'/run') && $this->dossierReel($save)) {
+                    $resultat[] = ['title_id' => strtoupper((string) $titre), 'save_path' => $save, 'profiles' => ['Principal'], 'scan_paths' => [$save]];
                 }
             }
         }
@@ -208,8 +364,8 @@ final class GestionnaireSauvegardes
     private function ajouterDossiersTitre(array &$resultat, string $saveRoot): void
     {
         foreach ($this->enfants($saveRoot) as $titre => $chemin) {
-            if (preg_match('/^[0-9a-f]{16}$/i', $titre) && is_dir($chemin) && !$this->estLien($chemin)) {
-                $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $chemin, 'profiles' => ['Principal'], 'scan_paths' => [$chemin]];
+            if (preg_match('/^[0-9a-f]{16}$/i', (string) $titre) && is_dir($chemin) && !$this->estLien($chemin)) {
+                $resultat[] = ['title_id' => strtoupper((string) $titre), 'save_path' => $chemin, 'profiles' => ['Principal'], 'scan_paths' => [$chemin]];
             }
         }
     }
@@ -230,7 +386,7 @@ final class GestionnaireSauvegardes
             $chemins[] = $dossierTitre.'/save_device';
         }
         if ([] !== $profils) {
-            $resultat[] = ['title_id' => strtoupper($titre), 'save_path' => $dossierTitre, 'profiles' => $profils, 'scan_paths' => $chemins];
+            $resultat[] = ['title_id' => strtoupper((string) $titre), 'save_path' => $dossierTitre, 'profiles' => $profils, 'scan_paths' => $chemins];
         }
     }
 
@@ -265,37 +421,40 @@ final class GestionnaireSauvegardes
             }
         }
         $id = hash('sha256', $format.'|'.$titre.'|'.$dossier);
-        if ('titledb' === ($jeu['source'] ?? null) && '' !== (string) ($jeu['cover'] ?? '')) {
+        if (in_array($jeu['cover_source'] ?? '', ['titledb', 'scraper'], true)) {
             $jeu['cover_url'] = $jeu['cover'];
             $jeu['cover'] = '/gaming/api/saves/cover?id='.$id;
         }
-        if ('titledb' === ($jeu['source'] ?? null) && '' !== (string) ($jeu['cover'] ?? '')) {
-            $jeu['cover'] = '/gaming/api/saves/cover?id='.$id;
+        if (!empty($jeu['screenshot'])) {
+            $jeu['pics'][] = '/gaming/api/saves/cover?id='.$id.'&shot=1';
         }
 
         return [
             'id' => $id,
+            'save_path' => $dossier,
             'format' => self::FORMATS[$format],
             'title_id' => $titre,
             'profiles' => $profils,
             'file_count' => $stats['files'],
             'size_bytes' => $stats['bytes'],
             'modified_at' => $stats['latest'] ? gmdate(DATE_ATOM, $stats['latest']) : null,
-            'progression_status' => in_array(strtoupper($titre), ['01007EF00011E000', '0100F2C0115B6000'], true) ? 'reader_available' : 'not_decoded',
-            'metadata_status' => 'gamelist' === ($jeu['source'] ?? null) ? 'gamelist' : (null !== $jeu ? 'titledb' : ($titleDbDisponible ? 'scrape_suggested' : 'title_db_required')),
+            'progression_status' => in_array(strtoupper((string) $titre), ['01007EF00011E000', '0100F2C0115B6000'], true) ? 'reader_available' : 'not_decoded',
+            'metadata_status' => $jeu['source'] ?? ($titleDbDisponible ? 'scrape_suggested' : 'title_db_required'),
+            'titledb_available' => $titleDbDisponible,
             'game' => $jeu,
             'save_data_stored' => false,
         ];
     }
 
     /** @return array{contenu: string, type: string}|null */
-    public function couverture(string $reference): ?array
+    public function couverture(string $reference, bool $shot = false): ?array
     {
         $item = $this->detail($reference);
-        if (null === $item || 'titledb' !== ($item['game']['source'] ?? null)) {
+        $url = $item['game'][$shot ? 'screenshot' : 'cover_url'] ?? '';
+        if ('' === $url) {
             return null;
         }
-        $titleId = (string) ($item['title_id'] ?? '');
+        $titleId = strtoupper(substr(hash('sha256', $url), 0, 16));
         $dossier = $this->stockage->dossier('gaming', 'runtime/cache/title-covers', true);
         if (null === $dossier || !preg_match('/^[0-9A-F]{16}$/', $titleId)) {
             return null;
@@ -305,7 +464,7 @@ final class GestionnaireSauvegardes
         if (!is_file($fichier) || !is_readable($fichier) || !is_file($typeFile)) {
             $this->worker->appeler('saves-titledb-cover', '', [
                 'title_id' => $titleId,
-                'url' => $item['game']['cover_url'] ?? '',
+                'url' => $url,
             ]);
         }
         if (!is_file($fichier) || !is_readable($fichier) || filesize($fichier) > 5 * 1024 * 1024) {

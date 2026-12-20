@@ -55,6 +55,9 @@ final class GamingController extends ControleurAbstrait
 
     public function apiSauvegardes(Request $requete): Response
     {
+        if ('presence' === $requete->query('mode')) {
+            return $this->privee(Response::json($this->sauvegardes->presence('local' === $this->sourceConsultation($requete))));
+        }
         try {
             return $this->privee(Response::json($this->sauvegardes->inventorier()));
         } catch (RuntimeException $e) {
@@ -95,9 +98,9 @@ final class GamingController extends ControleurAbstrait
             return $this->erreurApi('Référence de sauvegarde invalide.', 400);
         }
         try {
-            $image = $this->sauvegardes->couverture($reference);
+            $image = $this->sauvegardes->couverture($reference, '1' === $requete->query('shot'));
             if (null === $image) {
-                return $this->erreurApi('Jaquette TitleDB indisponible.', 404);
+                return $this->erreurApi('Illustration indisponible.', 404);
             }
 
             return $this->privee(new Response($image['contenu'], 200, [
@@ -106,6 +109,42 @@ final class GamingController extends ControleurAbstrait
         } catch (RuntimeException $e) {
             return $this->erreurApi($e->getMessage(), 503);
         }
+    }
+
+    public function apiIdentifier(Request $requete): Response
+    {
+        $data = json_decode($requete->corps(), true);
+        $reference = $data['id'] ?? null;
+        $item = is_string($reference) ? $this->sauvegardes->detail($reference) : null;
+        if (!$item) {
+            return $this->erreurApi('Actualisez l’inventaire avant de continuer.', 404);
+        }
+        $id = $item['title_id'];
+        $action = $data['action'] ?? '';
+        $nom = is_string($data['name'] ?? null) ? trim($data['name']) : '';
+        if ('reset' === $action) {
+            $fiche = [];
+        } elseif ('' === $nom || mb_strlen($nom) > 160 || preg_match('/[[:cntrl:]]/', $nom)) {
+            return $this->erreurApi('Indiquez le nom du jeu (160 caractères maximum).', 422);
+        } elseif ('manual' === $action) {
+            $fiche = ['name' => $nom, 'source' => 'manual'];
+        } elseif ('search' === $action || 'confirm' === $action) {
+            try {
+                $fiche = $this->sauvegardes->chercherIgdb($id, $nom);
+            } catch (RuntimeException $e) {
+                return $this->erreurApi($e->getMessage(), 503);
+            }
+            if ('search' === $action) {
+                return $this->privee(Response::json(['ok' => true, 'game' => $fiche]));
+            }
+            if (($data['candidate'] ?? null) !== $fiche['igdb_id']) {
+                return $this->erreurApi('Le résultat a changé. Relancez la recherche.', 409);
+            }
+        } else {
+            return $this->erreurApi('Action inconnue.', 422);
+        }
+        $this->reglages->enregistrerIdentification($id, $fiche, $this->utilisateur($requete));
+        return $this->privee(Response::json(['ok' => true]));
     }
 
     public function apiSynchroniserTitleDb(Request $requete): Response
@@ -142,17 +181,42 @@ final class GamingController extends ControleurAbstrait
         return $this->asset('settings.js', 'text/javascript; charset=utf-8');
     }
 
+    private function sourceConsultation(Request $requete): string
+    {
+        $source = $requete->query('source');
+        return in_array($source, ['local', 'recalbox'], true) ? $source : $this->reglages->source();
+    }
+
     public function apiReglages(Request $requete): Response
     {
         return $this->privee(Response::json([
             'ok' => true,
-            'edit' => $this->reglages->editionActive() && 'local' === $this->reglages->source()
-                && '' !== $this->reglages->racineRoms() && is_writable($this->reglages->racineRoms()),
-            'source' => $this->reglages->source(),
+            'edit' => 'local' === $this->sourceConsultation($requete) && $this->reglages->editionActive() && 'local' === $this->reglages->source()
+                && $this->racinesRomsEcritables(),
+            'source' => $this->sourceConsultation($requete),
             'start_mode' => 'classic',
             'recalbox' => ['host' => $this->reglages->hote()],
-            'can_write' => '' !== $this->reglages->racineRoms() && is_writable($this->reglages->racineRoms()),
+            'can_write' => $this->racinesRomsEcritables(),
         ]));
+    }
+
+    public function apiEditionBasculer(Request $requete): Response
+    {
+        try {
+            $donnees = json_decode($requete->corps(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return $this->erreurApi('Requête JSON invalide.', 400);
+        }
+        if (!is_array($donnees) || !is_bool($donnees['edit'] ?? null)) {
+            return $this->erreurApi('État du mode édition invalide.', 422);
+        }
+        if ($donnees['edit'] && ('local' !== $this->reglages->source() || !$this->racinesRomsEcritables())) {
+            return $this->erreurApi('Le mode édition nécessite une source ROM locale accessible en écriture.', 422);
+        }
+
+        $this->reglages->definirEditionActive($donnees['edit'], $this->utilisateur($requete));
+
+        return $this->privee(Response::json(['ok' => true, 'edit' => $donnees['edit']]));
     }
 
     public function apiSource(Request $requete): Response
@@ -173,7 +237,7 @@ final class GamingController extends ControleurAbstrait
 
     public function apiSystemes(Request $requete): Response
     {
-        if ('local' === $this->reglages->source()) {
+        if ('local' === $this->sourceConsultation($requete)) {
             try {
                 return $this->privee(Response::json(['ok' => true] + $this->locale->systemes()));
             } catch (RuntimeException $e) {
@@ -189,7 +253,7 @@ final class GamingController extends ControleurAbstrait
 
     public function apiBibliotheque(Request $requete): Response
     {
-        if ('local' === $this->reglages->source()) {
+        if ('local' === $this->sourceConsultation($requete)) {
             try {
                 return $this->privee(Response::json($this->locale->bibliotheque()));
             } catch (RuntimeException $e) {
@@ -369,14 +433,17 @@ final class GamingController extends ControleurAbstrait
                 'kind' => $requete->query('kind', ''),
                 'name' => $requete->query('name', ''),
             ];
-            $resultat = $this->worker->appeler('edit-upload', $this->reglages->racineRoms(), $params);
-
-            return $this->privee(Response::json($resultat, ($resultat['ok'] ?? false) ? 200 : 422));
+            return $this->executerWorker('edit-upload', $params);
         } catch (RuntimeException $e) {
             return $this->erreurApi($e->getMessage(), 500);
         } finally {
             @unlink($temp);
         }
+    }
+
+    public function apiTraduire(Request $requete): Response
+    {
+        return $this->apiWorkerJson($requete, 'scrap-translate', false);
     }
 
     public function apiScrapStart(Request $requete): Response
@@ -442,6 +509,10 @@ final class GamingController extends ControleurAbstrait
 
     public function reglages(Request $requete): Response
     {
+        $path = $requete->query('browse');
+        if (is_string($path)) {
+            return $this->privee(Response::json($this->sauvegardes->parcourir($path)));
+        }
         return $this->pageReglages($requete, [], 200);
     }
 
@@ -452,20 +523,46 @@ final class GamingController extends ControleurAbstrait
         $racine = $requete->post('racine_roms');
         $racine = is_string($racine) ? $racine : '';
         $edition = '1' === $requete->post('edition');
-        $racinesSauvegardes = [];
-        foreach (['nx2apple', 'nxnative', 'nxplay'] as $format) {
-            $valeur = $requete->post('saves_'.$format, '');
-            $racinesSauvegardes[$format] = is_string($valeur) ? $valeur : '';
+        if ('1' === $requete->post('rom_roots_ready')) {
+            $roots = $requete->post('rom_roots', []);
+            if (!is_array($roots)) {
+                return $this->pageReglages($requete, ['Liste de dossiers ROM invalide.'], 422);
+            }
+            $errors = $this->reglages->enregistrerRacinesRoms($roots, $this->utilisateur($requete));
+            if ([] !== $errors) {
+                return $this->pageReglages($requete, $errors, 422);
+            }
+            $racine = $this->reglages->racineRoms();
+        }
+        $racinesSauvegardes = $this->reglages->racinesSauvegardes();
+        if ('1' === $requete->post('roots_ready')) {
+            $roots = $requete->post('roots', []);
+            if (!is_array($roots) || count($roots) > 100 || array_filter($roots, 'is_string') !== $roots) {
+                return $this->pageReglages($requete, ['Liste de dossiers invalide ou trop longue.'], 422);
+            }
+            $previous = $racinesSauvegardes;
+            $racinesSauvegardes = [];
+            foreach (array_values(array_unique($roots)) as $i => $path) {
+                $key = array_search($path, $previous, true);
+                $racinesSauvegardes[(false === $key ? 'auto' : explode(':', $key)[0]).':'.$i] = $path;
+            }
+            $erreurs = $this->reglages->enregistrerRacinesSauvegardes($racinesSauvegardes, $this->utilisateur($requete));
+            return [] === $erreurs
+                ? $this->rediriger($requete, '/admin/gaming#sauvegardes-switch', 'gaming.messages.enregistre')
+                : $this->pageReglages($requete, $erreurs, 422);
         }
         $source = $requete->post('source');
         $source = is_string($source) ? $source : '';
+        if ('local' === $source) {
+            $hote = $this->reglages->hote();
+        } else {
+            $racine = $this->reglages->racineRoms();
+            $edition = $this->reglages->editionActive();
+        }
         $erreurs = in_array($source, ['local', 'recalbox'], true)
             ? [] : ['source' => 'Choisissez une source de ludothèque valide.'];
         if ([] === $erreurs) {
             $erreurs = $this->reglages->enregistrer($hote, $racine, $edition, $this->utilisateur($requete));
-        }
-        if ([] === $erreurs) {
-            $erreurs = $this->reglages->enregistrerRacinesSauvegardes($racinesSauvegardes, $this->utilisateur($requete));
         }
         if ([] === $erreurs) {
             $this->reglages->enregistrerSource($source, $this->utilisateur($requete));
@@ -473,18 +570,20 @@ final class GamingController extends ControleurAbstrait
 
         return [] === $erreurs
             ? $this->rediriger($requete, '/admin/gaming', 'gaming.messages.enregistre')
-            : $this->pageReglages($requete, $erreurs, 422, $hote, $racine, $edition, $racinesSauvegardes);
+            : $this->pageReglages($requete, $erreurs, 422, $hote, $racine, $edition, $source);
     }
 
     /** @param array<string, string> $erreurs */
-    private function pageReglages(Request $requete, array $erreurs, int $statut, ?string $hote = null, ?string $racine = null, ?bool $edition = null, ?array $racinesSauvegardes = null): Response
+    private function pageReglages(Request $requete, array $erreurs, int $statut, ?string $hote = null, ?string $racine = null, ?bool $edition = null, ?string $source = null): Response
     {
         return $this->vues->reponse('@gaming/reglages.html.twig', [
             'hote' => $hote ?? $this->reglages->hote(),
             'racine_roms' => $racine ?? $this->reglages->racineRoms(),
+            'racines_roms' => $this->reglages->racinesRoms(),
             'edition' => $edition ?? $this->reglages->editionActive(),
-            'source' => $this->reglages->source(),
-            'racines_sauvegardes' => $racinesSauvegardes ?? $this->reglages->racinesSauvegardes(),
+            'source' => $source ?? $this->reglages->source(),
+            'racines_sauvegardes' => $this->reglages->racinesSauvegardes(),
+            'counts' => array_map($this->sauvegardes->compter(...), array_keys($this->reglages->racinesSauvegardes()), array_values($this->reglages->racinesSauvegardes())),
             'erreurs' => $erreurs,
         ], $requete, $statut);
     }
@@ -507,6 +606,9 @@ final class GamingController extends ControleurAbstrait
         if (!is_array($donnees)) {
             return $this->erreurApi('Requête invalide.', 400);
         }
+        if (in_array($operation, ['scrap-translate', 'scrap-unmatched', 'scrap-estimate', 'scrap-start', 'scrap-override'], true)) {
+            $donnees['root_paths'] = $this->reglages->racinesRoms();
+        }
         if ($editer && !$this->editionDisponible()) {
             return $this->erreurApi('Mode édition désactivé ou dossier ROM non accessible en écriture.', 403);
         }
@@ -522,6 +624,9 @@ final class GamingController extends ControleurAbstrait
     /** @param array<string, mixed> $parametres */
     private function apiWorker(Request $requete, string $operation, array $parametres, bool $editer): Response
     {
+        if ('scrap-unmatched' === $operation) {
+            $parametres['root_paths'] = $this->reglages->racinesRoms();
+        }
         if ($editer && !$this->editionDisponible()) {
             return $this->erreurApi('Mode édition désactivé ou dossier ROM non accessible en écriture.', 403);
         }
@@ -536,7 +641,29 @@ final class GamingController extends ControleurAbstrait
     private function executerWorker(string $operation, array $parametres): Response
     {
         try {
-            $resultat = $this->worker->appeler($operation, $this->reglages->racineRoms(), $parametres);
+            $racine = $this->reglages->racineRoms();
+            if (is_string($parametres['system'] ?? null) && preg_match('/^@(\d+)\|(.*)$/D', $parametres['system'], $parts)) {
+                $racines = $this->reglages->racinesRoms();
+                $index = (int) $parts[1];
+                if (!isset($racines[$index]) || '' === $parts[2]) {
+                    throw new RuntimeException('Source ROM invalide.');
+                }
+                $racine = $racines[$index];
+                $parametres['system'] = $parts[2];
+                if (is_array($parametres['items'] ?? null)) foreach ($parametres['items'] as &$item) {
+                    if (!is_array($item) || !is_string($item['system'] ?? null)) {
+                        continue;
+                    }
+                    if (preg_match('/^@(\d+)\|(.*)$/D', $item['system'], $itemParts)) {
+                        if ((int) $itemParts[1] !== $index || '' === $itemParts[2]) {
+                            throw new RuntimeException('Les jeux sélectionnés proviennent de plusieurs sources ROM.');
+                        }
+                        $item['system'] = $itemParts[2];
+                    }
+                }
+                unset($item);
+            }
+            $resultat = $this->worker->appeler($operation, $racine, $parametres);
 
             return $this->privee(Response::json($resultat, ($resultat['ok'] ?? false) ? 200 : 422));
         } catch (RuntimeException $e) {
@@ -547,13 +674,19 @@ final class GamingController extends ControleurAbstrait
     private function editionDisponible(): bool
     {
         return 'local' === $this->reglages->source() && $this->reglages->editionActive()
-            && '' !== $this->reglages->racineRoms() && is_writable($this->reglages->racineRoms());
+            && $this->racinesRomsEcritables();
     }
 
     private function scrapDisponible(): bool
     {
-        return 'local' === $this->reglages->source() && '' !== $this->reglages->racineRoms()
-            && is_writable($this->reglages->racineRoms());
+        return 'local' === $this->reglages->source() && $this->racinesRomsEcritables();
+    }
+
+    private function racinesRomsEcritables(): bool
+    {
+        $racines = $this->reglages->racinesRoms();
+
+        return [] !== $racines && count(array_filter($racines, 'is_writable')) === count($racines);
     }
 
     private function erreurApi(string $message, int $statut): Response

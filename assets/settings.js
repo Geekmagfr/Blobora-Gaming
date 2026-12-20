@@ -52,7 +52,7 @@ function renderSystems() {
     const check = element("input", undefined, { type: "checkbox", value: system.folder || system.id });
     check.addEventListener("change", updateButtons);
     const label = element("label", undefined, { class: "gaming-scrap-system" });
-    label.append(check, element("span", `${system.name} (${system.games} jeu${system.games > 1 ? "x" : ""})`));
+    label.append(check, element("span", `Source ${system.source || 1} · ${system.name} (${system.games} jeu${system.games > 1 ? "x" : ""})`));
     systemsBox.append(label);
   }
   updateButtons();
@@ -154,7 +154,7 @@ async function readStatus() {
 }
 startButton?.addEventListener("click", async () => {
   if (document.querySelector("#gaming-refresh").checked && document.querySelector("#gaming-new-only").checked) return show("Le mode incrémental et le rafraîchissement complet sont incompatibles.", true);
-  if (!confirm("Le scraping va écrire des gamelists et des médias dans le dossier ROM local configuré. Continuer ?")) return;
+  if (!confirm("Le scraping va écrire des gamelists et des médias dans toutes les sources ROM configurées. Continuer ?")) return;
   try {
     nextLine = 0; log.textContent = ""; progress.value = 0;
     await post("/gaming/api/scrap/start", scrapeOptions());
@@ -214,7 +214,7 @@ async function loadUnmatched() {
       ss.dataset.system = igdb.dataset.system = game.system;
       ss.dataset.file = igdb.dataset.file = game.file;
       ss.dataset.kind = "screenscraper"; igdb.dataset.kind = "igdb";
-      row.append(ss, igdb, element("small", `${game.system} · ${game.file}`));
+      row.append(ss, igdb, element("small", `${game.root} · ${game.system_label || game.system} · ${game.file}`));
       unmatchedBox.append(row);
     }
     document.querySelector("#gaming-unmatched-apply").disabled = false;
@@ -239,4 +239,154 @@ document.querySelector("#gaming-unmatched-apply")?.addEventListener("click", asy
   } catch (error) { show(error.message, true); }
 });
 
-document.querySelector("#gaming-scrap-form") && loadConfiguration();
+(() => {
+  const tabs = [...page.querySelectorAll('[role="tab"]')];
+  const source = page.querySelector('#gaming-source');
+  const romRoots = page.querySelector('#rom-roots');
+  const tools = page.querySelector('#library-tools');
+  const groups = [...tools.querySelectorAll('details')];
+  const aliases = {scrap: 0, 'scrap-selection': 1, 'scrap-unmatched': 2};
+  let loaded = false;
+  function refresh() {
+    const key = location.hash.slice(1);
+    const group = Object.hasOwn(aliases, key) ? aliases[key] : null;
+    const id = group !== null ? 'organisation' : key;
+    const selected = tabs.find(tab => tab.getAttribute('aria-controls') === id) || tabs[0];
+    for (const tab of tabs) {
+      const current = tab === selected;
+      tab.setAttribute('aria-selected', String(current));
+      tab.tabIndex = current ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !current;
+    }
+    for (const block of page.querySelectorAll('[data-source]')) {
+      block.hidden = block.dataset.source !== source.value;
+      for (const field of block.querySelectorAll('input')) field.disabled = block.hidden;
+    }
+    const local = source.value === 'local';
+    tools.hidden = !local;
+    const ready = local && source.selectedOptions[0].defaultSelected && romRoots.querySelectorAll('input[name="rom_roots[]"]').length > 0;
+    page.querySelector('#local-required').hidden = !!ready;
+    for (const field of tools.querySelectorAll('fieldset')) field.disabled = !ready;
+    if (selected === tabs[2]) {
+      if (group !== null) groups[group].open = true;
+      if (ready && !loaded) {
+        loaded = true;
+        loadConfiguration();
+      }
+    }
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => {
+      history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
+      refresh();
+    };
+    tab.onkeydown = event => {
+      const next = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.click();
+      target.focus();
+    };
+  });
+  source.addEventListener('change', refresh);
+  romRoots.addEventListener('click', event => { if (event.target.matches('button')) event.target.closest('.root-row').remove(); refresh(); });
+  window.addEventListener('hashchange', refresh);
+  refresh();
+})();
+
+(() => {
+  const roots = document.querySelector('#save-roots');
+  const romRoots = document.querySelector('#rom-roots');
+  const dialog = document.querySelector('#root-picker');
+  const dirs = document.querySelector('#root-dirs');
+  const status = document.querySelector('#root-path');
+  const add = document.querySelector('#root-add');
+  const countText = n => '(' + n + (n === 1 ? ' jeu)' : ' jeux)');
+  function button(label, action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bouton';
+    b.textContent = label;
+    b.onclick = action;
+    return b;
+  }
+  let romMode = false;
+  async function browse(path) {
+    add.disabled = true;
+    dirs.replaceChildren();
+    status.textContent = 'Lecture…';
+    try {
+      const result = await (await fetch('/admin/gaming?browse=' + encodeURIComponent(path))).json();
+      if (result.error) throw Error(result.error);
+      status.textContent = path || 'Emplacements du serveur';
+      if (path) dirs.append(button('↑ Retour', () => browse(path.slice(0, path.lastIndexOf('/')))));
+      for (const dir of result.dirs) dirs.append(button('▸ ' + dir.split('/').pop(), () => browse(dir)));
+      if (!result.dirs.length) dirs.append('Aucun sous-dossier accessible.');
+      if (result.count == null) return;
+      if (romMode) {
+        add.disabled = Array.from(romRoots.querySelectorAll('input')).some(input => input.value === path);
+        if (add.disabled) status.append(' • Déjà ajouté');
+        add.onclick = () => {
+          const row = document.createElement('div');
+          row.className = 'root-row';
+          const input = document.createElement('input');
+          input.type = 'hidden'; input.name = 'rom_roots[]'; input.value = path;
+          const text = document.createElement('span'); text.textContent = path;
+          row.append(input, text, button('Retirer'));
+          romRoots.append(row); refresh(); dialog.close();
+        };
+        return;
+      }
+      const label = path + ' ' + countText(result.count);
+      status.textContent = label;
+      add.disabled = Array.from(roots.querySelectorAll('input')).some(input => input.value === path);
+      if (add.disabled) status.append(' • Déjà ajouté');
+      add.onclick = () => {
+        const row = document.createElement('div');
+        row.className = 'root-row';
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'roots[]';
+        input.value = path;
+        const text = document.createElement('span');
+        text.textContent = label;
+        row.append(input, text, button('Retirer'));
+        roots.append(row);
+        dialog.close();
+      };
+    } catch {
+      status.textContent = 'Lecture impossible. Vérifiez le montage et vos droits.';
+      dirs.append(button('Retour aux emplacements', () => browse('')));
+    }
+  }
+  roots.onclick = e => { if (e.target.matches('button')) e.target.closest('.root-row').remove(); };
+  function openPicker(roms) {
+    romMode = roms;
+    document.querySelector('#root-title').textContent = roms ? 'Choisir le dossier ROM' : 'Ajouter une bibliothèque de sauvegardes';
+    add.textContent = roms ? 'Utiliser ce dossier' : 'Ajouter ce dossier';
+    dialog.showModal();
+    browse('');
+  }
+  document.querySelector('#browse-roms').onclick = () => openPicker(true);
+  document.querySelector('#browse-roots').onclick = () => openPicker(false);
+  document.querySelector('#root-close').onclick = () => dialog.close();
+})();
+
+document.querySelector('#translate-all').onclick = async event => {
+  const button = event.currentTarget;
+  const output = document.querySelector('#translate-result');
+  const translator = document.querySelector('#gaming-translator').value;
+  if (translator === 'aucune') {
+    output.textContent = 'Sélectionnez un moteur dans Services de scraping et traduction.';
+    return;
+  }
+  button.disabled = true;
+  output.textContent = 'Détection des langues et traduction en cours…';
+  try {
+    const data = await post('/gaming/api/scrap/translate', {all:true, translator});
+    output.textContent = [data.translated + ' description(s) traduite(s)', data.protected + ' correction(s) protégée(s)',
+      data.skipped + ' fiche(s) inchangée(s)', data.failed + ' échec(s)'].join(' · ');
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+};

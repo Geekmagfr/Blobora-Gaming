@@ -6,51 +6,89 @@
 <section class="gaming-settings" aria-labelledby="gaming-settings-title" data-csrf="{{ csrf.jeton }}">
     <p><a href="/gaming">← {{ t('gaming.navigation.ludotheque') }}</a></p>
     <h1 id="gaming-settings-title">{{ t('gaming.navigation.reglages') }}</h1>
-    <p>{{ t('gaming.reglages.introduction') }}</p>
     {% if erreurs %}<div class="erreurs" role="alert">{% for message in erreurs %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
-    <form method="post" action="/admin/gaming">
+    <div class="gaming-tabs" role="tablist" aria-label="Paramètres Gaming">
+        <button type="button" role="tab" id="tab-source" aria-controls="source-roms" aria-selected="true">Source des ROMs</button>
+        <button type="button" role="tab" id="tab-saves" aria-controls="sauvegardes-switch" aria-selected="false">Gestion des sauvegardes</button>
+        <button type="button" role="tab" id="tab-library" aria-controls="organisation" aria-selected="false">Organisation de la ludothèque</button>
+    </div>
+    <form method="post" action="/admin/gaming#source-roms" role="tabpanel" id="source-roms" aria-labelledby="tab-source">
         <input type="hidden" name="{{ csrf.champ }}" value="{{ csrf.jeton }}">
         <label for="gaming-source">{{ t('gaming.reglages.source') }}</label>
         <select id="gaming-source" name="source">
             <option value="local"{% if source == 'local' %} selected{% endif %}>{{ t('gaming.reglages.source_locale') }}</option>
             <option value="recalbox"{% if source == 'recalbox' %} selected{% endif %}>{{ t('gaming.reglages.source_recalbox') }}</option>
         </select>
+        <div data-source="recalbox">
         <label for="gaming-recalbox-host">{{ t('gaming.reglages.recalbox') }}</label>
         <input id="gaming-recalbox-host" name="hote" value="{{ hote }}" maxlength="253" autocomplete="off" placeholder="recalbox.local ou 192.168.1.50">
         <p>{{ t('gaming.reglages.recalbox_aide') }}</p>
-        <label for="gaming-roms-root">{{ t('gaming.reglages.racine_roms') }}</label>
-        <input id="gaming-roms-root" name="racine_roms" value="{{ racine_roms }}" maxlength="1000" autocomplete="off" placeholder="/mnt/recalbox/share/roms">
-        <p>{{ t('gaming.reglages.racine_roms_aide') }}</p>
+        </div>
+        <div data-source="local">
         <fieldset>
-            <legend>Racines des sauvegardes Switch (lecture seule)</legend>
-            <p>Montez les dossiers Mac dans Portal avec les droits de lecture uniquement. Laissez vide un format non utilisé. Les sauvegardes restent sur leur partage ; seul un index de métadonnées est conservé dans le stockage privé du module.</p>
-            <label for="gaming-saves-nx2apple">NX2Apple — bibliothèque contenant <code>save/&lt;Title ID&gt;</code></label>
-            <input id="gaming-saves-nx2apple" name="saves_nx2apple" value="{{ racines_sauvegardes.nx2apple|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/Nintendo">
-            <label for="gaming-saves-nxnative">nxnative — dossier contenant <code>&lt;Title ID&gt;/save</code></label>
-            <input id="gaming-saves-nxnative" name="saves_nxnative" value="{{ racines_sauvegardes.nxnative|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/Library/Application Support/nxnative">
-            <label for="gaming-saves-nxplay">NX Play — dossier contenant <code>&lt;Title ID&gt;_build/run/save</code></label>
-            <input id="gaming-saves-nxplay" name="saves_nxplay" value="{{ racines_sauvegardes.nxplay|default('') }}" maxlength="1000" autocomplete="off" placeholder="/mnt/mac/nxplay-games">
+            <legend>{{ t('gaming.reglages.racine_roms') }}</legend>
+            <p>{{ t('gaming.reglages.racine_roms_aide') }} Ajoutez plusieurs dossiers si vos systèmes sont répartis sur différents partages.</p>
+            <div id="rom-roots">
+                {% for path in racines_roms %}
+                <div class="root-row"><input type="hidden" name="rom_roots[]" value="{{ path }}"><span>{{ path }}</span><button type="button" class="bouton">Retirer</button></div>
+                {% endfor %}
+            </div>
+            <button type="button" class="bouton" id="browse-roms">Ajouter un dossier ROM…</button>
+            <input type="hidden" name="rom_roots_ready" value="1">
         </fieldset>
         <label><input type="checkbox" name="edition" value="1"{% if edition %} checked{% endif %}> {{ t('gaming.reglages.edition') }}</label>
+        <p>{{ t('gaming.reglages.edition_aide') }}</p>
+        </div>
         <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer') }}</button>
     </form>
-    <section id="editsec" aria-labelledby="gaming-edit-title">
-        <h2 id="gaming-edit-title">{{ t('gaming.reglages.edition_titre') }}</h2>
-        <p>{{ t('gaming.reglages.edition_aide') }}</p>
-    </section>
-    <section id="scrap" aria-labelledby="gaming-scrap-title">
-        <h2 id="gaming-scrap-title">{{ t('gaming.reglages.scrap_titre') }}</h2>
+    <form method="post" action="/admin/gaming#sauvegardes-switch" role="tabpanel" id="sauvegardes-switch" aria-labelledby="tab-saves">
+        <input type="hidden" name="{{ csrf.champ }}" value="{{ csrf.jeton }}">
+        <fieldset>
+            <legend>Sauvegardes Switch</legend>
+            <p>Ajoutez vos bibliothèques NX2Apple, nxnative ou NX Play. Chaque jeu est compté une fois par dossier, tous profils confondus.</p>
+            <div id="save-roots">
+                {% for path in racines_sauvegardes %}
+                <div class="root-row"><input type="hidden" name="roots[]" value="{{ path }}"><span>{{ path }} ({% if counts[loop.index0] is null %}inaccessible{% else %}{{ counts[loop.index0] }} {{ counts[loop.index0] == 1 ? 'jeu' : 'jeux' }}{% endif %})</span><button type="button" class="bouton">Retirer</button></div>
+                {% endfor %}
+            </div>
+            <button type="button" class="bouton" id="browse-roots">Parcourir…</button>
+            <small>Montez les dossiers du Mac en lecture seule sous /mnt ou /media. Enregistrez pour appliquer la liste.</small>
+
+            <input type="hidden" name="roots_ready" value="1">
+        </fieldset>
+        <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer') }}</button>
+    </form>
+            <dialog id="root-picker" aria-labelledby="root-title">
+                <h2 id="root-title">Ajouter une bibliothèque</h2>
+                <p id="root-path" role="status"></p>
+                <div id="root-dirs"></div>
+                <div class="actions"><button type="button" class="bouton" id="root-add">Ajouter ce dossier</button><button type="button" class="bouton" id="root-close">Fermer</button></div>
+            </dialog>
+    <section role="tabpanel" id="organisation" aria-labelledby="tab-library">
+        <p id="local-required">Pour organiser les jeux et enrichir leurs fiches, choisissez un dossier ROM local accessible en écriture et enregistrez la source. <a href="#source-roms">Choisir la source</a></p>
+        <div id="library-tools">
+        <fieldset disabled>
+            <legend>Descriptions des jeux</legend>
+            <p>Traduisez les descriptions anglaises des gamelist.xml locales sans relancer le scraping. Les corrections manuelles et les textes déjà en français sont conservés. Une copie de chaque liste modifiée est créée avant écriture.</p>
+            <button type="button" class="bouton" id="translate-all">Traduire toutes les fiches anglaises en français</button>
+            <p id="translate-result" role="status"></p>
+        </fieldset>
+        <p id="gaming-scrap-message" role="status" aria-live="polite"></p>
+            <details><summary>Services de scraping et traduction</summary>
+            <fieldset disabled>
         <p>{{ t('gaming.reglages.scrap_aide') }}</p>
         <form id="gaming-scrap-form">
             <label for="gaming-ss-user">Compte ScreenScraper</label><input id="gaming-ss-user" autocomplete="username">
             <label for="gaming-ss-pass">Mot de passe ScreenScraper</label><input id="gaming-ss-pass" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.password"> Effacer</label>
+            <p>L’API ScreenScraper exige aussi un identifiant et un mot de passe développeur. Un compte utilisateur ScreenScraper seul ne permet pas l’accès. Sans ces identifiants, ScreenScraper est ignoré ; le scraping continue avec IGDB si cette source est configurée.</p>
             <label for="gaming-ss-devid">ID développeur ScreenScraper</label><input id="gaming-ss-devid" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devid"> Effacer</label>
             <label for="gaming-ss-devpassword">Clé développeur ScreenScraper</label><input id="gaming-ss-devpassword" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devpassword"> Effacer</label>
             <label for="gaming-igdb-id">Client ID IGDB</label><input id="gaming-igdb-id" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_id"> Effacer</label>
             <label for="gaming-igdb-secret">Client secret IGDB</label><input id="gaming-igdb-secret" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_secret"> Effacer</label>
             <label for="gaming-deepl">Clé DeepL (facultative)</label><input id="gaming-deepl" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="traduction.deepl_key"> Effacer</label>
             <label for="gaming-translator">Traduction des descriptions</label>
-            <select id="gaming-translator"><option value="auto">Automatique</option><option value="deepl">DeepL</option><option value="argos">Argos</option><option value="aucune">Aucune</option></select>
+            <select id="gaming-translator"><option value="auto">Automatique (Argos)</option><option value="deepl">DeepL uniquement</option><option value="argos">Argos uniquement</option><option value="aucune">Aucune</option></select>
+            <p>En mode automatique, Argos traduit localement de l’anglais vers le français. Si la traduction échoue, la description est envoyée à DeepL uniquement si une clé est configurée. Sinon, le texte original est conservé.</p>
             <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer_scrap') }}</button>
         </form>
         <div class="actions" aria-label="Tester les services">
@@ -58,11 +96,11 @@
             <button class="bouton" type="button" data-test="igdb">Tester IGDB</button>
             <button class="bouton" type="button" data-test="deepl">Tester DeepL</button>
         </div>
-        <p id="gaming-scrap-message" role="status" aria-live="polite"></p>
-    </section>
-    <section id="scrap-selection" aria-labelledby="gaming-scrap-options-title">
-        <h2 id="gaming-scrap-options-title">Options du scraping</h2>
-        <p>Le scraping écrit les gamelists et les médias dans le partage ROM monté sur Portal et interroge les services configurés. Commencez par un petit nombre de systèmes pour contrôler les quotas.</p>
+            </fieldset>
+            </details>
+            <details><summary>Systèmes et options de scraping</summary>
+            <fieldset disabled>
+        <p>Le scraping écrit les gamelists et les médias dans les sources ROM configurées et interroge les services configurés. Commencez par un petit nombre de systèmes pour contrôler les quotas.</p>
         <div class="actions"><button class="bouton" type="button" id="gaming-scrap-all">Tout cocher</button><button class="bouton" type="button" id="gaming-scrap-none">Tout décocher</button></div>
         <div id="gaming-scrap-systems" class="gaming-scrap-systems" aria-label="Systèmes à scraper"></div>
         <label for="gaming-hash-max">Taille maximale du calcul d’empreintes (Mo)</label><input id="gaming-hash-max" type="number" min="-1" step="1" value="512">
@@ -77,14 +115,18 @@
         <div id="gaming-scrap-estimate-result" aria-live="polite"></div>
         <progress id="gaming-scrap-progress" max="100" value="0"></progress>
         <pre id="gaming-scrap-log" aria-live="off"></pre>
-    </section>
-    <section id="scrap-unmatched" aria-labelledby="gaming-unmatched-title">
-        <h2 id="gaming-unmatched-title">Jeux non reconnus</h2>
+            </fieldset>
+            </details>
+            <details><summary>Jeux non reconnus</summary>
+            <fieldset disabled>
         <p>Saisissez un identifiant ScreenScraper ou IGDB. Ces identifiants manuels seront utilisés à la place de la recherche automatique.</p>
         <div class="actions"><button class="bouton" id="gaming-unmatched-refresh" type="button">Actualiser</button><button class="bouton" id="gaming-unmatched-apply" type="button" disabled>Re-scrapper avec les identifiants</button></div>
         <div id="gaming-unmatched-list"></div>
+            </fieldset>
+            </details>
+        </div>
     </section>
 </section>
-<link rel="stylesheet" href="/gaming/assets/app.css">
-<script src="/gaming/assets/settings.js" defer></script>
+<link rel="stylesheet" href="/gaming/assets/app.css?v=tabs1">
+<script src="/gaming/assets/settings.js?v=5" defer></script>
 {% endblock %}

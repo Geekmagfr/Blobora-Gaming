@@ -3,11 +3,16 @@
 {% block titre %}{{ t('gaming.module.nom') }} — {{ parent() }}{% endblock %}
 
 {% block contenu %}
-<div class="gaming-module" data-configuree="{{ recalbox_configuree ? '1' : '0' }}" data-csrf="{{ csrf.jeton|default('') }}" data-configurable="{{ peut('gaming.configurer') ? '1' : '0' }}" data-tv-mode="{{ tv_mode ? '1' : '0' }}">
+<div class="gaming-module{% if tv_mode %} couch{% endif %}" data-configuree="{{ recalbox_configuree ? '1' : '0' }}" data-csrf="{{ csrf.jeton|default('') }}" data-configurable="{{ peut('gaming.configurer') ? '1' : '0' }}" data-tv-mode="{{ tv_mode ? '1' : '0' }}">
 <div class="gaming-header">
   <h1>🎮 Ma ludothèque</h1>
+  <label for="library-source">Source</label>
+  <select id="library-source">
+    <option value="local">Local</option>
+    <option value="recalbox">Recalbox</option>
+  </select>
   {% if not tv_mode %}<a class="btn" href="/gaming/tv">📺 Mode TV</a>{% endif %}
-  {% if peut('gaming.configurer') %}<a class="btn" id="editChip" href="/admin/gaming#editsec" hidden>✏️ Mode édition</a>{% else %}<span class="btn" id="editChip" hidden>✏️ Mode édition</span>{% endif %}
+  {% if peut('gaming.configurer') %}<button class="btn" id="editChip" type="button" aria-pressed="false" hidden>✏️ Activer le mode édition</button>{% endif %}
   <input type="search" id="q" placeholder="Rechercher un jeu…" aria-label="Rechercher">
   <select id="sys" aria-label="Système"><option value="">Tous les systèmes</option></select>
   <select id="genre" aria-label="Genre"><option value="">Tous les genres</option></select>
@@ -21,14 +26,11 @@
   <span class="seg" role="group" aria-label="Vue">
     <button class="btn" type="button" data-view="grid" aria-pressed="true">▦ Grille</button>
     <button class="btn" type="button" data-view="list" aria-pressed="false">☰ Liste</button>
-    <button class="btn" type="button" data-view="couch" aria-pressed="false">📺 Canapé</button>
   </span>
   <select id="size" aria-label="Taille des vignettes"><option value="s">Petites vignettes</option><option value="m">Vignettes moyennes</option><option value="l">Grandes vignettes</option></select>
   <button class="btn" id="statsBtn" type="button">📊 Statistiques</button>
-  <span class="seg" role="group" aria-label="Source" id="srcSeg" hidden>
-    <button class="btn" type="button" data-src="local" aria-pressed="true">💾 Local</button>
-    <button class="btn" type="button" data-src="recalbox" aria-pressed="false">📡 Recalbox</button>
-  </span>
+  {% if peut('gaming.configurer') %}<button class="btn primary" id="scrapChip" type="button" hidden>▶ Lancer le scrap</button>{% endif %}
+
   {% if peut('gaming.configurer') %}<a class="btn" href="/admin/gaming">⚙️ Paramètres</a>{% endif %}
 </div>
 <div id="couchbar"><div><strong id="cbSys"></strong> <span id="cbCount" class="sub"></span></div>
@@ -41,12 +43,17 @@
     <label>Joueurs<select id="players"><option value="">Peu importe</option><option value="1">1 joueur</option><option value="2">2 joueurs</option><option value="3">3 joueurs</option><option value="4">4 joueurs ou plus</option></select></label>
     <label>Année de sortie<span class="yr"><input type="number" id="yMin" min="1950" max="2100" placeholder="de" aria-label="Année minimale"> – <input type="number" id="yMax" min="1950" max="2100" placeholder="à" aria-label="Année maximale"></span></label>
     <label>Note minimale<select id="minRating"><option value="0">Toutes les notes</option><option value="1">★ et plus</option><option value="2">★★ et plus</option><option value="3">★★★ et plus</option><option value="4">★★★★ et plus</option><option value="5">★★★★★</option></select></label>
+    <label>Avec sauvegarde<select id="saveFilter" aria-describedby="saveHint">
+      <option value="">Tous les jeux</option><option value="yes">Oui</option><option value="no">Non</option><option value="unknown">Non vérifiable</option>
+    </select></label>
     <label class="chk"><input type="checkbox" id="noCover">Sans jaquette seulement</label>
     <button class="btn" id="resetF" type="button">Réinitialiser les filtres</button>
+    <small id="saveHint" role="status"></small>
   </section>
   <div id="rbPlaying" class="stale playing" hidden role="status"></div>
   <div id="rbShare" class="stale info" hidden></div>
   <div id="staleBox" class="stale" hidden></div>
+  <div id="scrapLaunchStatus" class="stale info" hidden role="status"></div>
   <p id="count" aria-live="polite"></p>
   <div id="errs" class="errs"></div>
   <div id="grid" class="grid"></div>
@@ -54,7 +61,7 @@
 <dialog id="dlg"></dialog>
 <dialog id="statdlg"></dialog>
 </div>
-<link rel="stylesheet" href="/gaming/assets/app.css">
+<link rel="stylesheet" href="/gaming/assets/app.css?v=save-tab1">
 <script src="/gaming/assets/nav.js" defer></script>
-<script src="/gaming/assets/app.js" defer></script>
+<script src="/gaming/assets/app.js?v=edit-scrap1" defer></script>
 {% endblock %}

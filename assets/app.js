@@ -1,9 +1,10 @@
 const appRoot = document.querySelector(".gaming-module");
+const openedOnTv = appRoot.dataset.tvMode === "1";
 const csrfToken = appRoot?.dataset.csrf || "";
 "use strict";
 // Lit le gamelist.xml de chaque système (format EmulationStation / Recalbox) et affiche les jeux.
 const $ = s => document.querySelector(s);
-const state = { games: [], names: {}, filtered: [] };
+const state = { games: [], names: {}, filtered: [], saveInventory: null, saveInventoryPromise: null, scrapSystems: [] };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -11,10 +12,11 @@ const store = {
 let favs = new Set(store.get("favs", []));
 // Préférences mémorisées dans le navigateur : filtres, tri, vue, taille des vignettes
 const DEFAULTS = { sys: "", genre: "", publisher: "", players: "", yearMin: "", yearMax: "", minRating: "0",
-  noCover: false, favOnly: false, sort: "name", view: "grid", lastView: "grid", size: "m", panel: false };
+  saveFilter: "", noCover: false, favOnly: false, sort: "name", view: "grid", lastView: "grid", size: "m", panel: false };
 const prefs = Object.assign({}, DEFAULTS, store.get("prefs", {}));
 if (!store.get("prefs", null) && store.get("list", false)) prefs.view = "list";      // ancien réglage « liste »
-const savePrefs = () => store.set("prefs", prefs);
+if (prefs.view === "couch") prefs.view = prefs.lastView === "list" ? "list" : "grid";
+const savePrefs = () => store.set("prefs", {...prefs, view: prefs.view === "couch" ? prefs.lastView : prefs.view});
 
 function el(tag, props, ...kids) {
   const n = document.createElement(tag);
@@ -52,6 +54,7 @@ function parseGamelist(xmlText, sysId, base) {
       .map(k => mediaUrl(base, t(k))).filter((u, i, a) => u && a.indexOf(u) === i);
     out.push({
       id: (sysId + "/" + path).normalize("NFC"), system: sysId, name, file,
+      titleId: [t("titleid"), t("title_id"), t("id")].find(v => /^[a-f0-9]{16}$/i.test(v.trim())),
       desc: t("desc"), rating: r, date: t("releasedate"),
       developer: t("developer"), publisher: t("publisher"),
       genres: t("genre").split(",").map(s => s.trim()).filter(Boolean),
@@ -126,24 +129,56 @@ const fmtDate = d => /^\d{8}/.test(d) ? `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.s
 const stars = r => r ? "★".repeat(Math.round(r * 5)) + "☆".repeat(5 - Math.round(r * 5)) : "";
 const sysName = id => state.names[id] || id;
 
+// Source de consultation propre à cet onglet, indépendante des réglages partagés.
+const sourcePicker = $("#library-source");
+const sourceParam = new URLSearchParams(location.search).get("source");
+sourcePicker.value = Array.from(sourcePicker.options).some(o => o.value === sourceParam) ? sourceParam : "local";
+const sourceQuery = "?source=" + encodeURIComponent(sourcePicker.value);
+sourcePicker.onchange = () => {
+  location.assign("/gaming?source=" + encodeURIComponent(sourcePicker.value));
+};
+
+async function checkSaves() {
+  const hint = $("#saveHint");
+  hint.textContent = "Vérification des dossiers…";
+  const result = await fetch("/gaming/api/saves" + sourceQuery + "&mode=presence", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  const saved = new Set(result?.ids || []);
+  const paths = new Map(Object.entries(result?.paths || {}).map(([path,id]) => [path.normalize("NFC"),id]));
+  let unknown = 0;
+  for (const game of state.games) {
+    const key = (game.system + "/" + game.path.replace(/^\.\//, "")).normalize("NFC");
+    const tokens = [...new Set(game.path.toUpperCase().match(/(?<![A-F0-9])(?:01|04)[A-F0-9]{14}(?![A-F0-9])/g) || [])];
+    const id = game.titleId?.trim().toUpperCase() || paths.get(key) || (tokens.length === 1 ? tokens[0] : null);
+    game.saveTitleId = id || "";
+    game.saveStatus = !id ? "unknown" : saved.has(id) ? "yes" : result?.complete ? "no" : "unknown";
+    if (game.saveStatus === "unknown") unknown++;
+  }
+  hint.textContent = !result?.complete ? "Dossiers absents ou lecture incomplète. Les absences restent à vérifier."
+    : unknown ? unknown + " entrée(s) sans Title ID fiable." : "";
+}
+
 async function load() {
   const errs = [];
   try {
-    const s = await fetch("/gaming/api/systems").then(r => r.json());
+    const s = await fetch("/gaming/api/systems" + sourceQuery).then(r => r.json());
     for (const x of s.systems) for (const k of [x.id, x.folder, ...x.aliases]) if (!state.names[k]) state.names[k] = x.name;
   } catch (e) { /* noms facultatifs */ }
   let lib;
-  try { state.settings = await fetch("/gaming/api/settings").then(r => r.json()); } catch (e) { state.settings = {}; }
-  initSource();
+  try { state.settings = await fetch("/gaming/api/settings" + sourceQuery).then(r => r.json()); } catch (e) { state.settings = {}; }
+
   try {
-    lib = await fetch("/gaming/api/library").then(r => r.json());
+    lib = await fetch("/gaming/api/library" + sourceQuery).then(r => r.json());
     if (lib.remote && lib.unreachable) return remoteUnreachable(lib);
     if (!lib.ok) throw new Error(lib.error);
   } catch (e) {
-    $("#grid").replaceChildren(el("div", { class: "empty" }, "Impossible de lire la bibliothèque via Portal. Vérifiez la configuration et l’accès à la Recalbox."));
+    const box = el("div", { class: "empty" }, el("p", {text: e.message || "Bibliothèque indisponible."}));
+    if (appRoot.dataset.configurable === "1") box.append(el("a", {class: "btn primary", href: "/admin/gaming#source-roms", text: "Configurer la source des ROMs"}));
+    $("#grid").replaceChildren(box);
     return;
   }
   state.remote = !!lib.remote;
+  state.scrapSystems = state.remote ? [] : [...new Set(lib.systems.map(system => system.id || system.folder).filter(Boolean))];
   state.bases = Object.fromEntries(lib.systems.map(s => [s.id, s.base]));
   state.edit = !!(state.settings && state.settings.edit && appRoot.dataset.configurable === "1");
   const showUnscraped = store.get("showUnscraped", true);
@@ -165,8 +200,10 @@ async function load() {
   }));
   $("#errs").textContent = errs.length ? "Systèmes ignorés → " + errs.join(" · ") : "";
   for (const g of state.games) { prep(g); if (g.favorite) favs.add(g.id); }
+  await checkSaves();
   fillFilters();
   syncUI();
+  state.ready = true;
   startCouchIfAsked();
   applyView();
   if (prefs.view === "couch") { appRoot.classList.add("nav-active"); focusCard(); }
@@ -180,22 +217,6 @@ function startCouchIfAsked() {
   try { first = !sessionStorage.getItem("ludoStarted"); sessionStorage.setItem("ludoStarted", "1"); } catch (e) {}
   if ((appRoot.dataset.tvMode === "1" || (first && state.settings && state.settings.start_mode === "couch")) && prefs.view !== "couch") {
     prefs.lastView = prefs.view; prefs.view = "couch"; savePrefs();
-  }
-}
-
-// bascule Local / Recalbox (accès local seulement)
-function initSource() {
-  const st = state.settings || {}, seg = $("#srcSeg");
-  seg.hidden = !st.can_write || appRoot.dataset.configurable !== "1";
-  for (const b of seg.querySelectorAll("[data-src]")) {
-    b.setAttribute("aria-pressed", b.dataset.src === (st.source || "local") ? "true" : "false");
-    b.onclick = async () => {
-      if (b.dataset.src === (st.source || "local")) return;
-      const d = await fetch("/gaming/api/source", { method: "POST", headers: { "X-CSRF-Token": csrfToken, "Content-Type": "application/json" }, body: JSON.stringify({ source: b.dataset.src }) })
-        .then(r => r.json()).catch(() => ({ ok: false, error: "Serveur injoignable." }));
-      if (!d.ok) return alert(d.error);
-      history.replaceState(null, "", location.pathname); location.reload();
-    };
   }
 }
 
@@ -243,6 +264,7 @@ function fillFilters() {
 // applique les préférences mémorisées à l'interface (valeurs absentes de la bibliothèque : ignorées)
 function syncUI() {
   const pick = (id, key) => { const e = $(id); e.value = prefs[key]; if (e.value !== String(prefs[key])) { e.value = ""; prefs[key] = ""; } };
+  pick("#saveFilter", "saveFilter");
   pick("#sys", "sys"); pick("#genre", "genre"); pick("#pub", "publisher"); pick("#players", "players");
   $("#minRating").value = prefs.minRating; if (!$("#minRating").value) { $("#minRating").value = "0"; prefs.minRating = "0"; }
   $("#sort").value = prefs.sort; if (!$("#sort").value) { $("#sort").value = "name"; prefs.sort = "name"; }
@@ -253,12 +275,13 @@ function syncUI() {
   $("#filters").hidden = !prefs.panel; $("#filtBtn").setAttribute("aria-pressed", prefs.panel ? "true" : "false");
 }
 function readUI() {
+  prefs.saveFilter = $("#saveFilter").value;
   prefs.sys = $("#sys").value; prefs.genre = $("#genre").value; prefs.publisher = $("#pub").value; prefs.players = $("#players").value;
   prefs.minRating = $("#minRating").value; prefs.sort = $("#sort").value; prefs.size = $("#size").value;
   prefs.yearMin = $("#yMin").value.trim(); prefs.yearMax = $("#yMax").value.trim(); prefs.noCover = $("#noCover").checked;
   prefs.favOnly = $("#favOnly").getAttribute("aria-pressed") === "true";
 }
-const activeFilters = () => [prefs.sys, prefs.genre, prefs.publisher, prefs.players, prefs.yearMin, prefs.yearMax,
+const activeFilters = () => [prefs.saveFilter, prefs.sys, prefs.genre, prefs.publisher, prefs.players, prefs.yearMin, prefs.yearMax,
   prefs.minRating !== "0" ? "x" : "", prefs.noCover ? "x" : "", prefs.favOnly ? "x" : ""].filter(Boolean).length;
 
 const cmpText = (a, b) => (a || "").localeCompare(b || "", "fr");
@@ -277,6 +300,7 @@ const SORTS = {
 };
 
 function matches(g, q) {
+  if (prefs.saveFilter && g.saveStatus !== prefs.saveFilter) return false;
   if (prefs.sys && g.system !== prefs.sys) return false;
   if (prefs.genre && !g.genres.includes(prefs.genre)) return false;
   if (prefs.publisher && g.publisher !== prefs.publisher) return false;
@@ -344,7 +368,7 @@ function focusCard(id) {
 }
 function update() { readUI(); savePrefs(); render(); }
 function resetFilters() {
-  Object.assign(prefs, { sys: "", genre: "", publisher: "", players: "", yearMin: "", yearMax: "", minRating: "0", noCover: false, favOnly: false });
+  Object.assign(prefs, { sys: "", genre: "", publisher: "", players: "", yearMin: "", yearMax: "", minRating: "0", saveFilter: "", noCover: false, favOnly: false });
   syncUI(); savePrefs(); render();
 }
 
@@ -356,12 +380,17 @@ function applyView() {
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === v ? "true" : "false");
   $("#size").hidden = v !== "grid";
   if (!couch && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  render();
+  if (state.ready) render();
 }
 function setView(v) {
   if (v === "couch") {
     if (prefs.view !== "couch") prefs.lastView = prefs.view;
     try { if (appRoot.requestFullscreen) appRoot.requestFullscreen().catch(() => {}); } catch (e) {}
+  }
+  if (v !== "couch" && appRoot.dataset.tvMode === "1") {
+    appRoot.dataset.tvMode = "0";
+    if (openedOnTv) location.replace("/gaming" + location.search + location.hash);
+    else history.replaceState(null, "", "/gaming" + location.search + location.hash);
   }
   prefs.view = v; savePrefs(); applyView();
   if (v === "couch") { appRoot.classList.add("nav-active"); focusCard(); }
@@ -440,8 +469,105 @@ const api = (url, body) => fetch(url, { method: "POST", headers: { "X-CSRF-Token
 const isoDate = d => /^\d{8}/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : "";
 
 async function initEdit() {
-  $("#editChip").hidden = !state.edit;
-  if (!state.edit) return;
+  const chip = $("#editChip");
+  const box = $("#staleBox");
+  if (!chip) return;
+  const scrapChip = $("#scrapChip");
+  const syncChip = () => {
+    chip.hidden = false;
+    chip.textContent = state.edit ? "✏️ Désactiver le mode édition" : "✏️ Activer le mode édition";
+    chip.setAttribute("aria-pressed", state.edit ? "true" : "false");
+    chip.disabled = state.remote || !state.settings?.can_write;
+    chip.title = chip.disabled ? "Sélectionnez une source locale accessible en écriture pour modifier les fiches." : "";
+    if (scrapChip) {
+      scrapChip.hidden = !state.edit;
+      scrapChip.disabled = !state.scrapSystems.length;
+      scrapChip.title = state.scrapSystems.length ? "Scraper les systèmes des sources ROM configurées." : "Aucun système ROM disponible dans la bibliothèque locale.";
+    }
+  };
+  syncChip();
+  if (scrapChip) scrapChip.onclick = launchScrape;
+  chip.onclick = async event => {
+    event.preventDefault();
+    chip.disabled = true;
+    const next = !state.edit;
+    const result = await api("/gaming/api/edit/toggle", { edit: next });
+    if (!result.ok) {
+      alert(result.error || "Impossible de modifier le mode édition.");
+      syncChip();
+      return;
+    }
+    state.edit = result.edit;
+    state.settings.edit = result.edit;
+    syncChip();
+    if (!state.edit) box.hidden = true;
+    else await refreshEditStatus();
+    const current = state.currentId && state.games.find(g => g.id === state.currentId);
+    if (current && $("#dlg").open) openGame(current, true);
+  };
+  if (!state.edit) { box.hidden = true; return; }
+  await refreshEditStatus();
+}
+
+async function launchScrape() {
+  const statusBox = $("#scrapLaunchStatus");
+  if (!state.edit || state.remote || !state.scrapSystems.length) return;
+  const options = await fetch("/gaming/api/scrap/options", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+  if (!options?.ok || !options.deps) {
+    alert(options?.error || "Le scraper Python n’est pas disponible dans Portal.");
+    return;
+  }
+  if (options.running) {
+    alert("Un scraping est déjà en cours. Consultez son avancement dans les paramètres Gaming.");
+    return;
+  }
+  if (!confirm(`Lancer le scraping sur les ${state.scrapSystems.length} système(s) détecté(s) dans toutes les sources ROM configurées ?`)) return;
+  const button = $("#scrapChip");
+  button.disabled = true;
+  try {
+    const result = await api("/gaming/api/scrap/start", {
+      systems: state.scrapSystems,
+      translator: options.translator || "auto",
+      hash_max_mb: 512,
+      keep_existing: false,
+      new_only: false,
+      refresh: false,
+    });
+    if (!result.ok) throw new Error(result.error || "Le scraping n’a pas pu démarrer.");
+    statusBox.hidden = false;
+    const message = el("span", { text: `Scraping lancé : ${result.total_systems} système(s) sur ${result.target}.` });
+    const stop = el("button", { class: "btn", type: "button", text: "Arrêter le scrap" });
+    stop.onclick = async () => {
+      stop.disabled = true;
+      const stopped = await api("/gaming/api/scrap/stop", {});
+      if (!stopped.ok) { stop.disabled = false; alert(stopped.error || "Impossible d’arrêter le scraping."); }
+    };
+    statusBox.replaceChildren(message, stop);
+    let since = 0;
+    const poll = async () => {
+      const current = await fetch("/gaming/api/scrap/status?since=" + since, { cache: "no-store" }).then(r => r.json()).catch(() => null);
+      if (!current?.ok) return;
+      since = current.next || since;
+      if (current.running) {
+        const progress = current.progress || {};
+        message.textContent = progress.system
+          ? `Scraping en cours : ${progress.system} (${progress.i || 0}/${progress.n || 0}) · ${progress.systems_done || 0}/${progress.systems_total || result.total_systems} système(s) terminés.`
+          : `Scraping en cours : ${progress.systems_done || 0}/${progress.systems_total || result.total_systems} système(s) terminés.`;
+        window.setTimeout(poll, 1800);
+      } else {
+        message.textContent = current.stopped ? "Scraping arrêté." : current.exit_code === 0 ? "Scraping terminé." : "Scraping terminé avec une erreur ; consultez le journal dans les paramètres.";
+        stop.hidden = true;
+        button.disabled = false;
+      }
+    };
+    window.setTimeout(poll, 800);
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+  }
+}
+
+async function refreshEditStatus() {
   let st; try { st = await fetch("/gaming/api/edit/status").then(r => r.json()); } catch (e) { return; }
   const box = $("#staleBox");
   if (!st.stale || !st.stale.length) { box.hidden = true; return; }
@@ -565,6 +691,7 @@ async function reloadSystem(sid) {
   for (const g of fresh) { prep(g); if (g.favorite) favs.add(g.id); }
   state.games = state.games.filter(g => g.system !== sid).concat(fresh);
   delete (state.manual || {})[sid];
+  await checkSaves();
   fillFilters(); syncUI(); render();
 }
 
@@ -579,7 +706,7 @@ async function rescrapeGame(g) {
   const ssId = el("input", { type: "text", inputmode: "numeric", id: "rs-ss", placeholder: "facultatif", maxlength: 10 });
   const igId = el("input", { type: "text", inputmode: "numeric", id: "rs-ig", placeholder: "facultatif", maxlength: 10 });
   const tr = el("select", { id: "rs-tr" });
-  for (const m of ["auto", "deepl", "argos", "aucune"]) tr.append(el("option", { value: m, text: m }));
+  for (const m of ["auto", "deepl", "argos", "aucune"]) tr.append(el("option", { value: m, text: ({auto:"Automatique (Argos)", argos:"Argos uniquement", deepl:"DeepL uniquement", aucune:"Aucune"})[m] }));
   tr.value = cfg.translator || "auto";
   const go = el("button", { class: "btn primary", type: "button", text: "🔄 Lancer le re-scrap" });
   const back = el("button", { class: "btn", type: "button", text: "Annuler", onclick: () => openGame(g) });
@@ -740,6 +867,110 @@ async function mediaGame(g, note) {
       bar, msg, el("div", { class: "actions" }, el("button", { class: "btn", type: "button", text: "← Retour à la fiche", onclick: () => openGame(findGame(g.system, fileOf(g)) || g) }))));
 }
 
+async function linkedSaveItems(titleId) {
+  if (!state.saveInventoryPromise) {
+    state.saveInventoryPromise = fetch("/gaming/api/saves", { cache: "no-store" }).then(async response => {
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Inventaire des sauvegardes indisponible.");
+      state.saveInventory = result.items || [];
+      return state.saveInventory;
+    }).catch(error => { state.saveInventoryPromise = null; throw error; });
+  }
+  const items = await state.saveInventoryPromise;
+  return items.filter(item => String(item.title_id || "").toUpperCase() === titleId.toUpperCase());
+}
+
+function saveSize(value) {
+  let bytes = Number(value) || 0, unit = 0;
+  const units = ["o", "Ko", "Mo", "Go", "To"];
+  while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit++; }
+  return `${bytes.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${units[unit]}`;
+}
+
+function renderSaveProgress(box, result) {
+  box.replaceChildren();
+  if (result.status !== "decoded" || !Array.isArray(result.slots) || !result.slots.length) {
+    box.append(el("p", { class: "sub", text: result.message || "Progression non décodée pour ce jeu ou cette version." }));
+    return;
+  }
+  box.append(el("p", { class: "sub", text: `${result.game_label || "Jeu"} · lecture seule` }));
+  for (const slot of result.slots) {
+    const article = el("section", { class: "gaming-linked-save-slot" });
+    article.append(el("h5", { text: `Emplacement ${slot.slot}` }));
+    const values = slot.values || { play_time_seconds: slot.play_time_seconds };
+    for (const field of result.fields || []) {
+      const value = values[field.key];
+      if (value === undefined || value === null) continue;
+      if (field.display === "duration") {
+        const seconds = Math.max(0, Number(value) || 0);
+        article.append(el("p", { text: `${field.label} : ${Math.floor(seconds / 3600)} h ${Math.floor(seconds % 3600 / 60)} min` }));
+      } else {
+        const number = Number(value);
+        if (Number.isFinite(number)) article.append(el("p", { text: `${field.label} : ${number.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}${field.unit ? " " + field.unit : ""}` }));
+      }
+    }
+    for (const category of slot.inventory || []) {
+      article.append(el("h6", { text: `${category.label} · ${(category.items || []).length}` }));
+      if (category.items?.length) {
+        const list = el("ul", {});
+        for (const entry of category.items) {
+          const quantity = entry.quantity === null || entry.quantity === undefined ? "" : ` · ${category.quantity_label}: ${Number(entry.quantity).toLocaleString("fr-FR")}`;
+          list.append(el("li", { text: `${entry.id}${quantity}` }));
+        }
+        article.append(list);
+      }
+    }
+    if (slot.save_version) article.append(el("p", { class: "sub", text: `Version reconnue : ${slot.save_version}` }));
+    box.append(article);
+  }
+  for (const warning of result.warnings || []) box.append(el("p", { class: "gaming-save-warning", text: warning }));
+}
+
+async function loadSaveProgress(item, output, button) {
+  button.disabled = true;
+  output.replaceChildren(el("p", { class: "sub", text: "Lecture des champs pris en charge…" }));
+  try {
+    const response = await fetch(`/gaming/api/saves/progress?id=${encodeURIComponent(item.id)}`, { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "Lecture de progression indisponible.");
+    renderSaveProgress(output, result);
+  } catch (error) {
+    output.replaceChildren(el("p", { class: "gaming-save-warning", text: error.message || "Progression non décodée." }));
+  } finally { button.disabled = false; }
+}
+
+async function renderLinkedSaves(game, panel) {
+  panel.replaceChildren(el("p", { class: "sub", text: "Chargement de l’inventaire des sauvegardes…" }));
+  try {
+    const items = await linkedSaveItems(game.saveTitleId);
+    if (!items.length) {
+      panel.replaceChildren(el("p", { class: "sub", text: "Aucune sauvegarde liée à ce Title ID n’apparaît dans l’inventaire actuel." }));
+      return;
+    }
+    panel.replaceChildren(el("p", { class: "sub", text: `Title ID ${game.saveTitleId} · ${items.length} sauvegarde${items.length === 1 ? "" : "s"} liée${items.length === 1 ? "" : "s"}. Les fichiers restent sur leurs sources.` }));
+    for (const item of items) {
+      const card = el("article", { class: "gaming-linked-save" });
+      card.append(el("h4", { text: item.game?.name || game.name }));
+      const dl = el("dl", {});
+      for (const [label, value] of [
+        ["Format", item.format], ["Profil(s)", (item.profiles || []).join(", ") || "Inconnu"],
+        ["Chemin", item.save_path],
+        ["Fichiers", item.file_count], ["Taille", saveSize(item.size_bytes)],
+        ["Dernière modification", item.modified_at ? new Date(item.modified_at).toLocaleString("fr-FR") : "Inconnue"],
+        ["Lecture", item.progression_status === "reader_available" ? "Lecteur disponible" : "Progression non décodée"],
+      ]) if (value !== undefined && value !== null && value !== "") dl.append(el("dt", { text: label }), el("dd", { text: value }));
+      const progress = el("div", { class: "gaming-linked-save-progress" });
+      const button = el("button", { class: "btn sm", type: "button", text: "Afficher la progression" });
+      button.onclick = () => loadSaveProgress(item, progress, button);
+      card.append(dl, button, progress);
+      panel.append(card);
+    }
+    panel.append(el("p", {}, el("a", { class: "btn", href: "/gaming/sauvegardes", text: "Ouvrir l’inventaire complet" })));
+  } catch (error) {
+    panel.replaceChildren(el("p", { class: "gaming-save-warning", text: error.message || "Inventaire des sauvegardes indisponible." }));
+  }
+}
+
 let opener = null;
 function openGame(g, noHash) {
   const dlg = $("#dlg");
@@ -757,6 +988,25 @@ function openGame(g, noHash) {
     fav.setAttribute("aria-pressed", favs.has(g.id) ? "true" : "false");
     render();
   };
+  const translateBtn = state.edit && !g.remote && g.desc && state.settings?.can_write && appRoot.dataset.configurable === "1"
+    ? el("button", {class:"btn", type:"button", text:"Traduire en français"}) : null;
+  if (translateBtn) translateBtn.onclick = async () => {
+    translateBtn.disabled = true;
+    playMsg.textContent = "Détection de la langue et traduction…";
+    try {
+      const result = await api("/gaming/api/scrap/translate", {system:g.system, file:fileOf(g)});
+      if (!result.ok) throw Error(result.error || "Traduction impossible.");
+      if (result.translated) {
+        await reloadSystem(g.system);
+        if (dlg.open && translateBtn.isConnected) openGame(findGame(g.system, fileOf(g)) || g, true);
+      } else {
+        playMsg.textContent = result.protected ? "Description corrigée manuellement, conservée."
+          : result.failed ? "Traduction indisponible. Texte original conservé."
+          : "Aucune description anglaise détectée. Texte conservé.";
+      }
+    } catch (error) { playMsg.textContent = error.message; }
+    finally { translateBtn.disabled = false; }
+  };
   const editBtn = state.edit ? el("span", {}, el("button", { class: "btn", type: "button", text: "✏️ Modifier", onclick: () => editGame(g) }), " ",
     el("button", { class: "btn", type: "button", text: "🖼️ Médias", onclick: () => mediaGame(g) }), " ",
     el("button", { class: "btn", type: "button", text: "🔄 Re-scrapper ce jeu", onclick: () => rescrapeGame(g) })) : null;
@@ -769,19 +1019,40 @@ function openGame(g, noHash) {
     ["Parties jouées", g.playCount ? String(g.playCount) : ""], ["Dernière partie", g.lastPlayed ? new Date(g.lastPlayed * 1000).toLocaleString("fr-FR") : ""]]
     .filter(r => r[1]);
   const dl = el("dl", {}); for (const [k, v] of rows) dl.append(el("dt", { text: k }), el("dd", { text: v }));
+  const hasLinkedSaves = g.saveStatus === "yes" && !!g.saveTitleId;
+  const infoPanel = el("div", { class: "dbody", id: "game-info-panel" }, translateBtn, playMsg,
+    g.detail === "loading" ? el("p", { class: "sub", text: "Chargement de la fiche depuis la Recalbox…" }) : null,
+    g.detail === "error" ? el("p", { class: "sub", text: "Fiche complète indisponible : " + g.detailError }) : null,
+    media.length ? el("div", { class: "car", tabindex: "0", "aria-label": "Médias" }, ...media) : null,
+    g.rating ? el("div", { class: "stars", text: stars(g.rating) + "  " + Math.round(g.rating * 20) / 2 + " / 10" }) : null,
+    g.genres.length ? el("div", { class: "chips" }, ...g.genres.map(x => el("span", { text: x }))) : null,
+    g.manual ? el("p", {}, el("a", { class: "btn", href: g.manual, target: "_blank", rel: "noopener", text: "📄 Manuel (PDF)" })) : null,
+    g.unscraped && !g.remote ? el("p", { class: "sub", text: "Pas encore de fiche pour ce jeu : un scrap ajoutera jaquette, description et vidéo." }) : null,
+    g.desc ? el("p", { class: "desc", text: g.desc }) : null, dl,
+    g.maps.length ? el("h3", { text: "Cartes" }) : null,
+    g.maps.length ? el("div", { class: "car", tabindex: "0", "aria-label": "Cartes" }, ...g.maps.map(m => el("img", { src: m.url, alt: m.title, title: m.title, loading: "lazy" }))) : null);
+  const savePanel = el("div", { class: "dbody gaming-linked-saves-panel", id: "game-saves-panel" });
+  savePanel.hidden = true;
+  const tabList = el("div", { class: "gaming-game-tabs", role: "tablist", "aria-label": `Fiche de ${g.name}` });
+  const infoTab = el("button", { class: "btn", id: "game-info-tab", type: "button", role: "tab", "aria-selected": "true", "aria-controls": "game-info-panel", text: "Jeu" });
+  tabList.append(infoTab);
+  if (hasLinkedSaves) {
+    infoPanel.setAttribute("role", "tabpanel");
+    infoPanel.setAttribute("aria-labelledby", "game-info-tab");
+    savePanel.setAttribute("role", "tabpanel");
+    savePanel.setAttribute("aria-labelledby", "game-saves-tab");
+    const saveTab = el("button", { class: "btn", id: "game-saves-tab", type: "button", role: "tab", "aria-selected": "false", "aria-controls": "game-saves-panel", text: "Sauvegarde" });
+    let savesLoaded = false;
+    infoTab.onclick = () => { infoTab.setAttribute("aria-selected", "true"); saveTab.setAttribute("aria-selected", "false"); infoPanel.hidden = false; savePanel.hidden = true; };
+    saveTab.onclick = () => {
+      infoTab.setAttribute("aria-selected", "false"); saveTab.setAttribute("aria-selected", "true"); infoPanel.hidden = true; savePanel.hidden = false;
+      if (!savesLoaded) { savesLoaded = true; renderLinkedSaves(g, savePanel); }
+    };
+    tabList.append(saveTab);
+  }
   dlg.replaceChildren(
     el("div", { class: "dhead" }, el("h2", { text: g.name }), el("div", {}, playBtn, playBtn ? " " : null, editBtn, editBtn ? " " : null, fav, " ", close)),
-    el("div", { class: "dbody" }, playMsg,
-      g.detail === "loading" ? el("p", { class: "sub", text: "Chargement de la fiche depuis la Recalbox…" }) : null,
-      g.detail === "error" ? el("p", { class: "sub", text: "Fiche complète indisponible : " + g.detailError }) : null,
-      media.length ? el("div", { class: "car", tabindex: "0", "aria-label": "Médias" }, ...media) : null,
-      g.rating ? el("div", { class: "stars", text: stars(g.rating) + "  " + Math.round(g.rating * 20) / 2 + " / 10" }) : null,
-      g.genres.length ? el("div", { class: "chips" }, ...g.genres.map(x => el("span", { text: x }))) : null,
-      g.manual ? el("p", {}, el("a", { class: "btn", href: g.manual, target: "_blank", rel: "noopener", text: "📄 Manuel (PDF)" })) : null,
-      g.unscraped && !g.remote ? el("p", { class: "sub", text: "Pas encore de fiche pour ce jeu : un scrap ajoutera jaquette, description et vidéo." }) : null,
-      g.desc ? el("p", { class: "desc", text: g.desc }) : null, dl,
-      g.maps.length ? el("h3", { text: "Cartes" }) : null,
-      g.maps.length ? el("div", { class: "car", tabindex: "0", "aria-label": "Cartes" }, ...g.maps.map(m => el("img", { src: m.url, alt: m.title, title: m.title, loading: "lazy" }))) : null));
+    hasLinkedSaves ? tabList : null, infoPanel, hasLinkedSaves ? savePanel : null);
   if (!dlg.open) dlg.showModal();
   if (!noHash) history.replaceState(null, "", "#" + encodeURIComponent(g.id));
 }
@@ -798,12 +1069,30 @@ $("#dlg").addEventListener("close", () => {
   if (t && t.isConnected) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest" }); }
 });
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-for (const id of ["#q", "#sys", "#genre", "#sort", "#pub", "#players", "#minRating", "#yMin", "#yMax", "#noCover"]) $(id).addEventListener("input", update);
+for (const id of ["#q", "#sys", "#genre", "#sort", "#pub", "#players", "#minRating", "#yMin", "#yMax", "#saveFilter", "#noCover"]) $(id).addEventListener("input", update);
 $("#size").addEventListener("input", () => { readUI(); savePrefs(); applyView(); });
 $("#favOnly").onclick = e => { e.currentTarget.setAttribute("aria-pressed", e.currentTarget.getAttribute("aria-pressed") !== "true"); update(); };
 $("#filtBtn").onclick = () => { prefs.panel = !prefs.panel; $("#filters").hidden = !prefs.panel; $("#filtBtn").setAttribute("aria-pressed", prefs.panel ? "true" : "false"); savePrefs(); };
 $("#resetF").onclick = resetFilters;
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => setView(b.dataset.view);
+// Conserver le geste utilisateur pour l’API plein écran.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href]');
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
+      event.shiftKey || event.altKey || link.target === "_blank" ||
+      link.origin !== location.origin || link.pathname !== "/gaming/tv") return;
+  event.preventDefault();
+  appRoot.dataset.tvMode = "1";
+  if (location.pathname !== "/gaming/tv") history.pushState(null, "", link.pathname + location.search);
+  setView("couch");
+});
+window.addEventListener("popstate", () => {
+  const tv = location.pathname === "/gaming/tv";
+  if (tv === (appRoot.dataset.tvMode === "1")) return;
+  appRoot.dataset.tvMode = tv ? "1" : "0";
+  if (tv) setView("couch");
+  else leaveCouch();
+});
 $("#cbExit").onclick = leaveCouch;
 $("#cbFull").onclick = () => { try { appRoot.requestFullscreen().catch(() => {}); } catch (e) {} };
 document.addEventListener("fullscreenchange", () => { $("#cbFull").hidden = !!document.fullscreenElement; });
@@ -818,4 +1107,5 @@ document.addEventListener("keydown", e => {                      // équivalents
   else if ((e.key === "f" || e.key === "F") && !dlg) { e.preventDefault(); toggleFavFocused(); }
 });
 window.addEventListener("hashchange", openFromHash);
+if (appRoot.dataset.tvMode === "1") setView("couch");
 load();

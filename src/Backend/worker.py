@@ -60,6 +60,28 @@ def process_alive(pid):
         return False
 
 
+def configured_roots(root, params):
+    values = params.get("root_paths")
+    if not isinstance(values, list) or not values:
+        return [root]
+    if len(values) > 100 or any(not isinstance(value, str) for value in values):
+        raise ValueError("Liste de sources ROM invalide.")
+    return [root_path(value) for value in values]
+
+
+def group_systems(roots, systems):
+    groups = {}
+    for value in systems if isinstance(systems, list) else []:
+        if not isinstance(value, str):
+            raise ValueError("Système de scraping invalide.")
+        match = re.fullmatch(r"@(\d+)\|(.+)", value)
+        index, system = (int(match[1]), match[2]) if match else (0, value)
+        if index >= len(roots):
+            raise ValueError("Source ROM du système introuvable.")
+        groups.setdefault(index, []).append(system)
+    return groups
+
+
 def scrap_status(since=0):
     job = state_job()
     all_lines = LOG.read_text(encoding="utf-8", errors="replace").splitlines() if LOG.is_file() else []
@@ -93,10 +115,10 @@ def start_scrap(root, params, overrides=None):
     previous = state_job()
     if process_alive(previous.get("pid")):
         raise RuntimeError("Un scraping est déjà en cours.")
-    command, total = scrap_runner.ScrapJob().build_command(root, params)
-    temp = None
+    roots = configured_roots(root, params)
+    commands, temporaries, total = [], [], 0
     if overrides is not None:
-        clean = []
+        grouped = {}
         for item in overrides:
             if not isinstance(item, dict):
                 raise ValueError("Saisie de scraping invalide.")
@@ -106,30 +128,50 @@ def start_scrap(root, params, overrides=None):
                 raise ValueError("Un identifiant de jeu ne contient que des chiffres.")
             if not isinstance(system, str) or not isinstance(rel, str) or not rel:
                 raise ValueError("Saisie de scraping invalide.")
-            game = (root / system / rel).resolve()
-            if root not in game.parents or not game.is_file():
+            match = re.fullmatch(r"@(\d+)\|(.+)", system)
+            index, system = (int(match[1]), match[2]) if match else (0, system)
+            if index >= len(roots):
+                raise ValueError("Source ROM du jeu introuvable.")
+            rel = gl_edit.norm_rel(rel)
+            game = (roots[index] / system / rel).resolve()
+            if roots[index] not in game.parents or not game.is_file():
                 raise ValueError("Jeu introuvable dans le dossier ROM.")
             if any(ids.values()) or item.get("rescrape") is True:
-                clean.append({"system": system, "file": rel, **ids, **({"rescrape": True} if item.get("rescrape") is True else {})})
-        if not clean:
+                grouped.setdefault(index, []).append({"system": system, "file": rel, **ids, **({"rescrape": True} if item.get("rescrape") is True else {})})
+        if not grouped:
             raise ValueError("Saisissez un identifiant ou demandez un nouveau scraping.")
-        temp = RUNTIME / ("overrides-" + str(int(time.time())) + ".json")
-        temp.write_text(json.dumps(clean, ensure_ascii=False), encoding="utf-8")
-        command = [sys.executable, "-u", str(HERE / "scraper" / "scraper.py"), "--roms", str(root), "--overrides", str(temp)]
-        translator = params.get("translator")
-        if translator in scrap_runner.TRANSLATORS:
-            command += ["--translator", translator]
-        if params.get("overwrite_manual") is True:
-            command.append("--overwrite-manual")
-        total = len({item["system"] for item in clean})
+        indexes = grouped
+        for index, clean in grouped.items():
+            temp = RUNTIME / ("overrides-" + str(time.time_ns()) + ".json")
+            temp.write_text(json.dumps(clean, ensure_ascii=False), encoding="utf-8")
+            temporaries.append(str(temp))
+            command = [sys.executable, "-u", str(HERE / "scraper" / "scraper.py"), "--roms", str(roots[index]), "--overrides", str(temp)]
+            translator = params.get("translator")
+            if translator in scrap_runner.TRANSLATORS:
+                command += ["--translator", translator]
+            if params.get("overwrite_manual") is True:
+                command.append("--overwrite-manual")
+            commands.append(command)
+            total += len({item["system"] for item in clean})
+    else:
+        groups = group_systems(roots, params.get("systems", []))
+        if not groups:
+            raise ValueError("Sélectionnez au moins un système à scraper.")
+        indexes = groups
+        for index, selected in groups.items():
+            local_params = {**params, "systems": selected}
+            local_params.pop("root_paths", None)
+            command, count = scrap_runner.ScrapJob().build_command(roots[index], local_params)
+            commands.append(command)
+            total += count
     if not scrap_runner.deps_ok():
         raise RuntimeError("Le worker Python requiert le module requests.")
+    target = ", ".join(sorted({roots[index].name for index in indexes}))
     command_file = RUNTIME / "scrap-command.json"
-    command_file.write_text(json.dumps({"command": command, "target": root.name, "total_systems": total,
-                                       "overrides": str(temp) if temp else ""}), encoding="utf-8")
-    job = {"pid": 0, "target": root.name, "total_systems": total,
-           "started": time.time(), "exit_code": None, "stopped": False,
-           "overrides": str(temp) if temp else ""}
+    command_file.write_text(json.dumps({"commands": commands, "target": target, "total_systems": total,
+                                       "overrides": temporaries}), encoding="utf-8")
+    job = {"pid": 0, "target": target, "total_systems": total,
+           "started": time.time(), "exit_code": None, "stopped": False}
     save_job(job)
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
     proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--run-scrap", str(command_file)],
@@ -137,7 +179,7 @@ def start_scrap(root, params, overrides=None):
                             env=env, start_new_session=(os.name != "nt"))
     job["pid"] = proc.pid
     save_job(job)
-    return {"ok": True, "started": True, "target": root.name, "total_systems": total}
+    return {"ok": True, "started": True, "target": target, "total_systems": total}
 
 
 def run_scrap_process(command_file):
@@ -145,15 +187,18 @@ def run_scrap_process(command_file):
     if RUNTIME.resolve() not in command_path.parents:
         return 2
     data = json.loads(command_path.read_text(encoding="utf-8"))
+    code = 0
     with LOG.open("w", encoding="utf-8") as sortie:
-        process = subprocess.Popen(data["command"], cwd=str(HERE), stdout=sortie, stderr=subprocess.STDOUT,
-                                   env=dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"))
-        code = process.wait()
+        for command in data.get("commands", []):
+            process = subprocess.Popen(command, cwd=str(HERE), stdout=sortie, stderr=subprocess.STDOUT,
+                                       env=dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"))
+            result = process.wait()
+            if result != 0:
+                code = result
     job = state_job()
     job["exit_code"] = code
     save_job(job)
-    temporary = data.get("overrides") or ""
-    if temporary:
+    for temporary in data.get("overrides", []):
         try: Path(temporary).unlink()
         except OSError: pass
     try: command_path.unlink()
@@ -175,6 +220,26 @@ def run(data):
         return {"ok": True, "restored": gl_edit.restore_field(root, p.get("system"), p.get("file"), str(p.get("field") or ""))}
     if op == "edit-reapply":
         return {"ok": True, "games": gl_edit.reapply(root, p.get("system", ""))}
+    if op == "scrap-translate":
+        if scrap_status().get("running"):
+            return fail("Un scraping est en cours. Attendez la fin avant de traduire.")
+        import contextlib
+        import requests
+        import descriptions
+        import scraper
+        with contextlib.redirect_stdout(sys.stderr), requests.Session() as session:
+            cfg = scraper.load_config()
+            mode = p.get("translator", cfg["translator"])
+            if mode not in scrap_runner.TRANSLATORS:
+                return fail("Moteur de traduction inconnu.")
+            translator = scraper.Translator(mode, cfg["deepl_key"], session)
+            if p.get("all") is True:
+                results = [descriptions.translate_lists(item, {"all": True}, translator)
+                           for item in configured_roots(root, p)]
+                return {"ok": all(result.get("ok") for result in results),
+                        **{key: sum(result.get(key, 0) for result in results)
+                           for key in ("translated", "protected", "failed", "skipped", "lists")}}
+            return descriptions.translate_lists(root, p, translator)
     if op == "scrap-options":
         desc = scrap_runner.describe()
         return {"ok": "error" not in desc, **desc, "deps": scrap_runner.deps_ok(), "python": sys.version.split()[0], "running": scrap_status()['running']}
@@ -185,15 +250,76 @@ def run(data):
     if op == "scrap-test":
         return {"ok": True, "result": scrap_runner.test_service(p.get("service"))}
     if op == "scrap-unmatched":
-        return {"ok": True, **scrap_runner.unmatched(root)}
+        rows = []
+        for index, item in enumerate(configured_roots(root, p)):
+            result = scrap_runner.unmatched(item)
+            for game in result.get("unmatched", []):
+                game["system_label"] = str(game.get("system", ""))
+                game["system"] = "@" + str(index) + "|" + game["system_label"]
+                game["root"] = item.name
+                rows.append(game)
+        return {"ok": True, "unmatched": rows}
     if op == "scrap-estimate":
-        return {"ok": True, **scrap_runner.ScrapJob().estimate(root, p)}
+        roots = configured_roots(root, p)
+        grouped = group_systems(roots, p.get("systems", []))
+        results = []
+        for index, selected in grouped.items():
+            local_params = {**p, "systems": selected}
+            local_params.pop("root_paths", None)
+            result = scrap_runner.ScrapJob().estimate(roots[index], local_params)
+            if result.get("error"):
+                return fail(result["error"])
+            for system in result.get("systems", []):
+                system["root"] = roots[index].name
+                system["name"] = roots[index].name + " · " + system.get("name", system.get("id", ""))
+            results.append(result)
+        if not results:
+            return fail("Sélectionnez au moins un système à estimer.")
+        totals = {key: sum(result.get(key, 0) for result in results)
+                  for key in ("to_scrape", "seconds_min", "seconds_max")}
+        services = {}
+        for name in ("screenscraper", "igdb"):
+            services[name] = {"enabled": any(result.get(name, {}).get("enabled") for result in results)}
+            for key in ("calls_min", "calls_max"):
+                if any(key in result.get(name, {}) for result in results):
+                    services[name][key] = sum(result.get(name, {}).get(key, 0) for result in results)
+            if name == "igdb":
+                services[name]["calls_max"] = sum(result.get(name, {}).get("calls_max", 0) for result in results)
+            else:
+                services[name]["quota"] = next((result[name]["quota"] for result in results
+                                                  if result.get(name, {}).get("quota")), None)
+        return {"ok": True, **totals, **services,
+                "new_only": all(result.get("new_only") for result in results),
+                "refresh": any(result.get("refresh") for result in results),
+                "systems": [system for result in results for system in result.get("systems", [])]}
     if op == "scrap-start":
         return start_scrap(root, p)
     if op == "scrap-override":
         return start_scrap(root, p, p.get("items") or [])
     if op == "scrap-status":
         return scrap_status(p.get("since", 0))
+    if op == "rom-catalog":
+        import rom_catalog
+        return rom_catalog.lookup(root, p.get("ids", []), p.get("root_index", 0))
+    if op == "scrap-identify":
+        import contextlib
+        import requests
+        from scraper import IGDB, parse_igdb
+        with contextlib.redirect_stdout(sys.stderr), requests.Session() as session:
+            client = IGDB({"igdb_client_id": os.getenv("IGDB_CLIENT_ID"),
+                           "igdb_client_secret": os.getenv("IGDB_CLIENT_SECRET")}, session)
+            if not client.enabled:
+                return fail("Vérifiez les identifiants IGDB dans les réglages Gaming.")
+            platform = client.platform_id(p["platform"])
+            game = client.find_game(p["name"].replace(chr(92), " "), platform) if platform else None
+            if not game:
+                return fail("Aucun jeu correspondant sur cette plateforme.")
+            meta = parse_igdb(game)
+            result = {k: meta[k] for k in ("developer", "publisher", "genre", "releasedate", "players", "rating") if meta.get(k)}
+            result.update(source="scraper", igdb_id=meta["id"], name=meta["name_fr"] or meta["name"],
+                          description=meta["desc_en"][:4000], cover=meta["media"]["box"][0],
+                          screenshot=meta["media"]["image"][0])
+            return {"ok": True, "game": result}
     if op == "saves-titledb-lookup":
         return saves_catalog.lookup(p.get("ids") or [])
     if op == "saves-titledb-sync":

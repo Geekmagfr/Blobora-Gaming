@@ -26,6 +26,55 @@
     while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit++; }
     return `${bytes.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[unit]}`;
   };
+  const origins = { gamelist: 'gamelist.xml', rom: 'Dossier ROM', titledb: 'TitleDB', scraper: 'IGDB', manual: 'Saisie manuelle' };
+
+  function identification(item) {
+    const box = node('details', null, 'gaming-identification');
+    box.append(node('summary', 'Identifier ou enrichir ce jeu'));
+    const input = node('input');
+    input.type = 'text';
+    input.maxLength = 160;
+    input.placeholder = 'Nom du jeu';
+    input.setAttribute('aria-label', 'Nom du jeu à rechercher');
+    input.value = item.game?.name || '';
+    const info = node('p');
+    info.setAttribute('role', 'status');
+    const actions = node('div', null, 'actions');
+    function action(label, mode, candidate) {
+      const btn = node('button', label, 'bouton');
+      btn.type = 'button';
+      btn.onclick = async () => {
+        if (mode !== 'reset' && !input.value.trim()) { input.focus(); return; }
+        input.disabled = true;
+        box.querySelectorAll('button').forEach(b => b.disabled = true);
+        info.textContent = 'Traitement…';
+        try {
+          const response = await fetch('/gaming/api/saves/identify', {
+            method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRF-Token': app.dataset.csrf},
+            body: JSON.stringify({id:item.id, action:mode, name:input.value, candidate})
+          });
+          const result = await response.json();
+          if (!result.ok) throw Error(result.error || 'Identification impossible.');
+          if (mode === 'search') {
+            info.textContent = [result.game.name, result.game.publisher, result.game.releasedate?.slice(0,4)].filter(Boolean).join(' · ');
+            info.append(action('Associer cette fiche', 'confirm', result.game.igdb_id));
+          } else {
+            dialog.close();
+            await refresh();
+          }
+        } catch (error) { info.textContent = error.message; }
+        finally { input.disabled = false; box.querySelectorAll('button').forEach(b => b.disabled = false); }
+      };
+      return btn;
+    }
+    input.oninput = () => info.replaceChildren();
+    actions.append(action('Rechercher sur IGDB', 'search'));
+    if (!item.game?.name || item.game.source === 'manual') actions.append(action('Enregistrer le nom manuellement', 'manual'));
+    if (item.game?.association) actions.append(action('Retirer l’association', 'reset'));
+    box.append(node('p', 'IGDB reçoit le nom recherché et la plateforme. Les fiches locales restent prioritaires.'), input, actions, info);
+    return box;
+  }
+
   const detail = async item => {
     const response = await fetch(`/gaming/api/saves/detail?id=${encodeURIComponent(item.id)}`, { cache: 'no-store' });
     const result = await response.json();
@@ -86,18 +135,14 @@
         body.append(manual);
       }
     } else {
-      body.append(node('p', item.metadata_status === 'scrape_suggested'
-        ? 'Aucune fiche gamelist ni entrée TitleDB ne correspond. Vous pouvez poursuivre avec les réglages de scraping Gaming.'
-        : 'Aucune fiche gamelist ne porte ce Title ID. Complétez la fiche depuis TitleDB.'));
-      if (item.metadata_status === 'scrape_suggested') {
-        const scrape = node('a', 'Ouvrir les réglages de scraping', 'bouton');
-        scrape.href = '/admin/gaming#scrap';
-        body.append(scrape);
-      }
+      body.append(node('p', 'Aucun titre trouvé dans les données locales disponibles.'));
     }
+    if (titleDbButton) body.append(identification(item));
     const dl = node('dl');
     if (item.game) {
       for (const [label, value] of [
+        ['Identification', origins[item.game.source]],
+        ['Version ROM', item.game.version],
         ['Éditeur', item.game.publisher],
         ['Développeur', item.game.developer],
         ['Date de sortie', item.game.releasedate],
@@ -138,7 +183,6 @@
     const progression = node('section', null, 'gaming-save-progression');
     progression.append(node('p', 'Lecture des champs pris en charge…'));
     body.append(progression);
-    body.append(node('p', item.game ? `Métadonnées issues de ${item.game.source === 'gamelist' ? 'la fiche locale gamelist.xml' : 'TitleDB'}.` : 'Fiche de jeu non résolue.'));
     dialog.append(head, body);
     dialog.showModal();
     try {
@@ -203,15 +247,17 @@
     }
   };
 
-  const afficher = (items) => {
+  const afficher = (items, erreur = null) => {
     list.replaceChildren();
-    if (titleDbButton) titleDbButton.hidden = !items.some(item => ['title_db_required', 'scrape_suggested'].includes(item.metadata_status));
+    if (titleDbButton) titleDbButton.hidden = !items.length;
     if (!items.length) {
       const empty = node('section', null, 'empty');
-      empty.append(node('p', 'Aucune sauvegarde reconnue dans les racines configurées.'));
-      const settings = node('a', 'Configurer les racines', 'bouton');
-      settings.href = '/admin/gaming';
-      empty.append(settings);
+      empty.append(node('p', erreur || 'Aucune sauvegarde détectée.', erreur ? 'gaming-save-warning' : ''));
+      if (titleDbButton) {
+        const settings = node('a', 'Choisir un dossier de sauvegardes', 'bouton');
+        settings.href = '/admin/gaming#sauvegardes-switch';
+        empty.append(settings);
+      }
       list.append(empty);
       return;
     }
@@ -219,7 +265,15 @@
       const card = node('article', null, 'gaming-save-card');
       const open = node('button', null, 'gaming-save-open');
       open.type = 'button';
-      open.append(node('strong', item.game?.name || item.title_id), node('span', item.title_id), node('span', item.format), node('span', `${item.profiles.join(', ') || 'Profil inconnu'} · ${item.file_count} fichier(s) · ${size(item.size_bytes)}`), node('span', `Modifiée : ${date(item.modified_at)}`));
+      if (item.game?.cover) {
+        const image = node('img', null, 'gaming-save-cover');
+        image.src = item.game.cover;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.onerror = () => image.remove();
+        open.append(image);
+      }
+      open.append(node('strong', item.game?.name || 'Jeu non identifié'), node('span', item.title_id), node('span', origins[item.game?.source] || 'À identifier'), node('span', item.format), node('span', `${item.profiles.join(', ') || 'Profil inconnu'} · ${item.file_count} fichier(s) · ${size(item.size_bytes)}`), node('span', `Modifiée : ${date(item.modified_at)}`));
       open.addEventListener('click', () => detail(item).catch(error => { status.textContent = error.message || 'Fiche indisponible'; }));
       card.append(open);
       list.append(card);
@@ -238,7 +292,7 @@
       status.textContent = `${(result.items || []).length} sauvegarde(s) · index actualisé ${date(result.scanned_at)}`;
       for (const warning of result.warnings || []) warnings.append(node('p', warning, 'gaming-save-warning'));
     } catch (error) {
-      list.replaceChildren(node('p', error.message || 'Inventaire indisponible.', 'gaming-save-warning'));
+      afficher([], error.message || 'Inventaire indisponible.');
       status.textContent = 'Échec de l’inventaire';
     } finally {
       button.disabled = false;
