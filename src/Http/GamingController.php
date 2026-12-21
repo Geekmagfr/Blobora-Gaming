@@ -687,7 +687,7 @@ final class GamingController extends ControleurAbstrait
     private function executerWorker(string $operation, array $parametres): Response
     {
         try {
-            $racine = $this->reglages->racineRoms();
+            $racine = 'systems-info' === $operation ? '' : $this->reglages->racineRoms();
             if (is_string($parametres['system'] ?? null) && preg_match('/^@(\d+)\|(.*)$/D', $parametres['system'], $parts)) {
                 $racines = $this->reglages->racinesRoms();
                 $index = (int) $parts[1];
