@@ -12,8 +12,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 XML_FILE = HERE / "systemlist.xml"
-INFO_FILE = HERE / "systems-info.json"
-MEDIA_DIR = HERE / "systems-media"
+BASE_INFO_FILE = HERE / "systems-info.json"
+INFO_FILE = Path(os.environ.get("BLOBORA_GAMING_SYSTEMS_INFO", str(BASE_INFO_FILE)))
+MEDIA_DIR = Path(os.environ.get("BLOBORA_GAMING_SYSTEMS_MEDIA", str(HERE / "systems-media")))
 
 
 def clean_exts(text):
@@ -22,17 +23,27 @@ def clean_exts(text):
 
 
 def load_info():
-    try:
-        data = json.loads(INFO_FILE.read_text(encoding="utf-8-sig"))
-        if isinstance(data.get("systems"), dict):
-            return data
-    except (OSError, ValueError, AttributeError):
-        pass
-    return {"updated": "", "systems": {}}
+    merged = {"updated": "", "systems": {}}
+    files = [BASE_INFO_FILE] if INFO_FILE == BASE_INFO_FILE else [BASE_INFO_FILE, INFO_FILE]
+    for path in files:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(data.get("systems"), dict):
+            continue
+        merged["updated"] = data.get("updated") or merged["updated"]
+        for uid, entry in data["systems"].items():
+            if isinstance(entry, dict):
+                merged["systems"].setdefault(uid, {}).update(entry)
+        if isinstance(data.get("media_types"), dict):
+            merged["media_types"] = {**merged.get("media_types", {}), **data["media_types"]}
+    return merged
 
 
 def save_info(data):
-    fd, tmp = tempfile.mkstemp(dir=str(HERE), prefix=".systems-info-", suffix=".tmp")
+    INFO_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(INFO_FILE.parent), prefix=".systems-info-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)

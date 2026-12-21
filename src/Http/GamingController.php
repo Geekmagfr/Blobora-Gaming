@@ -48,6 +48,42 @@ final class GamingController extends ControleurAbstrait
         ], $requete);
     }
 
+    public function systemes(Request $requete): Response
+    {
+        return $this->vues->reponse('@gaming/systemes.html.twig', [], $requete);
+    }
+
+    public function apiCatalogueSystemes(Request $requete): Response
+    {
+        return $this->executerWorker('systems-info', []);
+    }
+
+    public function apiMediaSysteme(Request $requete): Response
+    {
+        $relatif = $requete->query('path', '');
+        if (!is_string($relatif) || !preg_match('~^systems-media/[a-z0-9_-]{1,100}/(?:logo|photo|fanart)\.(?:png|jpe?g|svg|webp|gif)$~D', $relatif)) {
+            return $this->erreurApi('Chemin de visuel invalide.', 404);
+        }
+        $racine = $this->stockage->dossier('gaming', 'runtime/systems-media', false);
+        $reelRacine = is_string($racine) ? realpath($racine) : false;
+        $reelFichier = false !== $reelRacine ? realpath($reelRacine.'/'.substr($relatif, strlen('systems-media/'))) : false;
+        if (false === $reelRacine || false === $reelFichier || !str_starts_with($reelFichier, $reelRacine.'/') || !is_file($reelFichier)) {
+            return $this->erreurApi('Visuel de console indisponible.', 404);
+        }
+        $contenu = file_get_contents($reelFichier);
+        if (false === $contenu) {
+            return $this->erreurApi('Visuel de console illisible.', 503);
+        }
+        $type = match (strtolower(pathinfo($reelFichier, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg', 'svg' => 'image/svg+xml', 'webp' => 'image/webp',
+            'gif' => 'image/gif', default => 'image/png',
+        };
+
+        return $this->privee(new Response($contenu, 200, [
+            'Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff',
+        ]));
+    }
+
     public function sauvegardes(Request $requete): Response
     {
         return $this->vues->reponse('@gaming/sauvegardes.html.twig', [], $requete);
@@ -169,6 +205,11 @@ final class GamingController extends ControleurAbstrait
     public function javascriptSauvegardes(Request $requete): Response
     {
         return $this->asset('saves.js', 'text/javascript; charset=utf-8');
+    }
+
+    public function javascriptSystemes(Request $requete): Response
+    {
+        return $this->asset('systemes.js', 'text/javascript; charset=utf-8');
     }
 
     public function feuilleStyle(Request $requete): Response
@@ -451,6 +492,11 @@ final class GamingController extends ControleurAbstrait
         return $this->apiWorkerJson($requete, 'scrap-start', false);
     }
 
+    public function apiScrapSystemsRefresh(Request $requete): Response
+    {
+        return $this->apiWorkerJson($requete, 'scrap-systems-refresh', false);
+    }
+
     public function apiScrapStop(Request $requete): Response
     {
         return $this->apiWorkerJson($requete, 'scrap-stop', false);
@@ -612,7 +658,7 @@ final class GamingController extends ControleurAbstrait
         if ($editer && !$this->editionDisponible()) {
             return $this->erreurApi('Mode édition désactivé ou dossier ROM non accessible en écriture.', 403);
         }
-        if (!$editer && !$this->scrapDisponible()) {
+        if (!$editer && 'scrap-systems-refresh' !== $operation && !$this->scrapDisponible()) {
             return $this->erreurApi('Le scraping nécessite la source locale et un dossier ROM accessible en écriture.', 403);
         }
         if ($reprise) {
@@ -641,7 +687,7 @@ final class GamingController extends ControleurAbstrait
     private function executerWorker(string $operation, array $parametres): Response
     {
         try {
-            $racine = $this->reglages->racineRoms();
+            $racine = 'systems-info' === $operation ? '' : $this->reglages->racineRoms();
             if (is_string($parametres['system'] ?? null) && preg_match('/^@(\d+)\|(.*)$/D', $parametres['system'], $parts)) {
                 $racines = $this->reglages->racinesRoms();
                 $index = (int) $parts[1];

@@ -188,7 +188,10 @@ def ini_update(changes, clear=()):
             raise ValueError("Modification annulée : la valeur ne serait pas relue correctement (scraper.ini n'a pas été touché).")
     if INI_FILE.exists():
         shutil.copy2(INI_FILE, INI_FILE.with_name(INI_FILE.name + ".bak"))
-    fd, tmp = tempfile.mkstemp(dir=str(HERE), prefix=".scraper-", suffix=".tmp")
+    # La configuration peut se trouver dans le stockage runtime de Portal
+    # (le dossier du module est souvent monté en lecture seule).
+    INI_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(INI_FILE.parent), prefix=".scraper-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(new)

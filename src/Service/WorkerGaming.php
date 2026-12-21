@@ -24,6 +24,7 @@ final class WorkerGaming
         $catalogueTitleDb = null === $dossierCache ? '' : $dossierCache.'/titledb-fr.sqlite';
         $titleDbPerime = '' === $catalogueTitleDb || !is_file($catalogueTitleDb) || filemtime($catalogueTitleDb) < time() - 7 * 24 * 60 * 60;
         $serviceExterne = in_array($operation, ['scrap-translate', 'scrap-identify', 'scrap-start', 'scrap-override', 'scrap-test', 'scrap-estimate'], true)
+            || 'scrap-systems-refresh' === $operation
             || ('saves-titledb-sync' === $operation && $titleDbPerime)
             || 'saves-titledb-cover' === $operation;
         if ($serviceExterne
@@ -48,6 +49,8 @@ final class WorkerGaming
             'BLOBORA_GAMING_RUNTIME' => $runtime,
             'BLOBORA_GAMING_CONFIG' => $runtime.'/scraper.ini',
             'BLOBORA_GAMING_CACHE' => $cache,
+            'BLOBORA_GAMING_SYSTEMS_INFO' => $runtime.'/systems-info.json',
+            'BLOBORA_GAMING_SYSTEMS_MEDIA' => $runtime.'/systems-media',
         ];
         if (is_dir('/opt/argos-models')) {
             $environnement['ARGOS_PACKAGES_DIR'] = '/opt/argos-models';

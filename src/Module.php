@@ -30,8 +30,9 @@ final class Module extends ModuleAbstrait
         return [
             ['libelle' => 'gaming.navigation.ludotheque', 'route' => 'gaming.ouvrir', 'permission' => Permissions::ACCEDER, 'ordre' => 80],
             ['libelle' => 'gaming.navigation.television', 'route' => 'gaming.television', 'permission' => Permissions::ACCEDER, 'ordre' => 81],
-            ['libelle' => 'gaming.navigation.sauvegardes', 'route' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER, 'ordre' => 82],
-            ['libelle' => 'gaming.navigation.reglages', 'route' => 'gaming.reglages', 'permission' => Permissions::CONFIGURER, 'ordre' => 83,
+            ['libelle' => 'gaming.navigation.systemes', 'route' => 'gaming.systemes', 'permission' => Permissions::ACCEDER, 'ordre' => 82],
+            ['libelle' => 'gaming.navigation.sauvegardes', 'route' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER, 'ordre' => 83],
+            ['libelle' => 'gaming.navigation.reglages', 'route' => 'gaming.reglages', 'permission' => Permissions::CONFIGURER, 'ordre' => 84,
                 'section' => 'administration', 'resume' => 'gaming.navigation.reglages_resume', 'prefixe' => '/admin/gaming'],
         ];
     }
@@ -48,6 +49,9 @@ final class Module extends ModuleAbstrait
     {
         $routes->get('/gaming', [GamingController::class, 'ouvrir'], ['nom' => 'gaming.ouvrir', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/tv', [GamingController::class, 'television'], ['nom' => 'gaming.television', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/systemes', [GamingController::class, 'systemes'], ['nom' => 'gaming.systemes', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/systemes/catalogue', [GamingController::class, 'apiCatalogueSystemes'], ['nom' => 'gaming.api.systemes.catalogue', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/systemes/media', [GamingController::class, 'apiMediaSysteme'], ['nom' => 'gaming.api.systemes.media', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/sauvegardes', [GamingController::class, 'sauvegardes'], ['nom' => 'gaming.sauvegardes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves', [GamingController::class, 'apiSauvegardes'], ['nom' => 'gaming.api.sauvegardes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/saves/detail', [GamingController::class, 'apiDetailSauvegarde'], ['nom' => 'gaming.api.sauvegardes.detail', 'permission' => Permissions::ACCEDER]);
@@ -58,6 +62,7 @@ final class Module extends ModuleAbstrait
         $routes->get('/gaming/assets/app.js', [GamingController::class, 'javascript'], ['nom' => 'gaming.assets.js', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/nav.js', [GamingController::class, 'javascriptNavigation'], ['nom' => 'gaming.assets.nav', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/saves.js', [GamingController::class, 'javascriptSauvegardes'], ['nom' => 'gaming.assets.saves', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/assets/systemes.js', [GamingController::class, 'javascriptSystemes'], ['nom' => 'gaming.assets.systemes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/app.css', [GamingController::class, 'feuilleStyle'], ['nom' => 'gaming.assets.css', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/assets/settings.js', [GamingController::class, 'javascriptReglages'], ['nom' => 'gaming.assets.reglages', 'permission' => Permissions::CONFIGURER]);
         $routes->get('/gaming/api/settings', [GamingController::class, 'apiReglages'], ['nom' => 'gaming.api.reglages', 'permission' => Permissions::ACCEDER]);
@@ -84,6 +89,7 @@ final class Module extends ModuleAbstrait
         $routes->post('/gaming/api/edit/upload', [GamingController::class, 'apiUploadMedia'], ['nom' => 'gaming.api.edit.upload', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/translate', [GamingController::class, 'apiTraduire'], ['nom' => 'gaming.api.scrap.traduire', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/start', [GamingController::class, 'apiScrapStart'], ['nom' => 'gaming.api.scrap.start', 'permission' => Permissions::CONFIGURER]);
+        $routes->post('/gaming/api/scrap/systems-refresh', [GamingController::class, 'apiScrapSystemsRefresh'], ['nom' => 'gaming.api.scrap.systems_refresh', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/stop', [GamingController::class, 'apiScrapStop'], ['nom' => 'gaming.api.scrap.stop', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/estimate', [GamingController::class, 'apiScrapEstimate'], ['nom' => 'gaming.api.scrap.estimate', 'permission' => Permissions::CONFIGURER]);
         $routes->post('/gaming/api/scrap/override', [GamingController::class, 'apiScrapOverride'], ['nom' => 'gaming.api.scrap.override', 'permission' => Permissions::CONFIGURER]);

@@ -11,6 +11,7 @@
         <button type="button" role="tab" id="tab-source" aria-controls="source-roms" aria-selected="true">Source des ROMs</button>
         <button type="button" role="tab" id="tab-saves" aria-controls="sauvegardes-switch" aria-selected="false">Gestion des sauvegardes</button>
         <button type="button" role="tab" id="tab-library" aria-controls="organisation" aria-selected="false">Organisation de la ludothèque</button>
+        <button type="button" role="tab" id="tab-services-help" aria-controls="services-help" aria-selected="false">Aide des services</button>
     </div>
     <form method="post" action="/admin/gaming#source-roms" role="tabpanel" id="source-roms" aria-labelledby="tab-source">
         <input type="hidden" name="{{ csrf.champ }}" value="{{ csrf.jeton }}">
@@ -75,32 +76,44 @@
         </fieldset>
         <p id="gaming-scrap-message" role="status" aria-live="polite"></p>
             <details><summary>Services de scraping et traduction</summary>
-            <fieldset disabled>
-        <p>{{ t('gaming.reglages.scrap_aide') }}</p>
-        <form id="gaming-scrap-form">
-            <label for="gaming-ss-user">Compte ScreenScraper</label><input id="gaming-ss-user" autocomplete="username">
-            <label for="gaming-ss-pass">Mot de passe ScreenScraper</label><input id="gaming-ss-pass" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.password"> Effacer</label>
-            <p>L’API ScreenScraper exige aussi un identifiant et un mot de passe développeur. Un compte utilisateur ScreenScraper seul ne permet pas l’accès. Sans ces identifiants, ScreenScraper est ignoré ; le scraping continue avec IGDB si cette source est configurée.</p>
-            <label for="gaming-ss-devid">ID développeur ScreenScraper</label><input id="gaming-ss-devid" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devid"> Effacer</label>
-            <label for="gaming-ss-devpassword">Clé développeur ScreenScraper</label><input id="gaming-ss-devpassword" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devpassword"> Effacer</label>
-            <label for="gaming-igdb-id">Client ID IGDB</label><input id="gaming-igdb-id" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_id"> Effacer</label>
-            <label for="gaming-igdb-secret">Client secret IGDB</label><input id="gaming-igdb-secret" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_secret"> Effacer</label>
-            <label for="gaming-deepl">Clé DeepL (facultative)</label><input id="gaming-deepl" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="traduction.deepl_key"> Effacer</label>
-            <label for="gaming-translator">Traduction des descriptions</label>
-            <select id="gaming-translator"><option value="auto">Automatique (Argos)</option><option value="deepl">DeepL uniquement</option><option value="argos">Argos uniquement</option><option value="aucune">Aucune</option></select>
-            <p>En mode automatique, Argos traduit localement de l’anglais vers le français. Si la traduction échoue, la description est envoyée à DeepL uniquement si une clé est configurée. Sinon, le texte original est conservé.</p>
-            <button class="bouton" type="submit">{{ t('gaming.actions.enregistrer_scrap') }}</button>
-        </form>
-        <div class="actions" aria-label="Tester les services">
-            <button class="bouton" type="button" data-test="screenscraper">Tester ScreenScraper</button>
-            <button class="bouton" type="button" data-test="igdb">Tester IGDB</button>
-            <button class="bouton" type="button" data-test="deepl">Tester DeepL</button>
-        </div>
-            </fieldset>
+            <p>{{ t('gaming.reglages.scrap_aide') }}</p>
+            <form data-provider-form data-provider="screenscraper">
+                <fieldset disabled>
+                    <legend>ScreenScraper</legend>
+                    <label for="gaming-ss-user">Compte ScreenScraper (facultatif)</label><input id="gaming-ss-user" data-setting="screenscraper.user" autocomplete="username">
+                    <label for="gaming-ss-pass">Mot de passe ScreenScraper</label><input id="gaming-ss-pass" data-setting="screenscraper.password" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.password"> Effacer</label>
+                    <label for="gaming-ss-devid">ID développeur ScreenScraper</label><input id="gaming-ss-devid" data-setting="screenscraper.devid" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devid"> Effacer</label>
+                    <label for="gaming-ss-devpassword">Mot de passe développeur ScreenScraper</label><input id="gaming-ss-devpassword" data-setting="screenscraper.devpassword" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="screenscraper.devpassword"> Effacer</label>
+                    <p class="provider-actions"><button class="bouton" type="button" data-test="screenscraper">Enregistrer et tester ScreenScraper</button> <button class="bouton" type="submit">Enregistrer</button></p>
+                    <p data-provider-status role="status" aria-live="polite"></p>
+                </fieldset>
+            </form>
+            <form data-provider-form data-provider="igdb">
+                <fieldset disabled>
+                    <legend>IGDB</legend>
+                    <label for="gaming-igdb-id">Client ID IGDB</label><input id="gaming-igdb-id" data-setting="igdb.client_id" type="password" autocomplete="off"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_id"> Effacer</label>
+                    <label for="gaming-igdb-secret">Client secret IGDB</label><input id="gaming-igdb-secret" data-setting="igdb.client_secret" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="igdb.client_secret"> Effacer</label>
+                    <p class="provider-actions"><button class="bouton" type="button" data-test="igdb">Enregistrer et tester IGDB</button> <button class="bouton" type="submit">Enregistrer</button></p>
+                    <p data-provider-status role="status" aria-live="polite"></p>
+                </fieldset>
+            </form>
+            <form data-provider-form data-provider="deepl">
+                <fieldset disabled>
+                    <legend>DeepL</legend>
+                    <label for="gaming-deepl">Clé API DeepL (facultative)</label><input id="gaming-deepl" data-setting="traduction.deepl_key" type="password" autocomplete="new-password"> <label class="gaming-clear-secret"><input type="checkbox" data-clear-secret="traduction.deepl_key"> Effacer</label>
+                    <label for="gaming-translator">Traduction des descriptions</label>
+                    <select id="gaming-translator" data-setting="traduction.mode"><option value="auto">Automatique (Argos)</option><option value="deepl">DeepL uniquement</option><option value="argos">Argos uniquement</option><option value="aucune">Aucune</option></select>
+                    <p>En mode automatique, Argos traduit localement de l’anglais vers le français. Si la traduction échoue, elle est envoyée à DeepL si une clé est configurée ; sinon le texte original est conservé.</p>
+                    <p class="provider-actions"><button class="bouton" type="button" data-test="deepl">Enregistrer et tester DeepL</button> <button class="bouton" type="submit">Enregistrer</button></p>
+                    <p data-provider-status role="status" aria-live="polite"></p>
+                </fieldset>
+            </form>
             </details>
             <details><summary>Systèmes et options de scraping</summary>
             <fieldset disabled>
         <p>Le scraping écrit les gamelists et les médias dans les sources ROM configurées et interroge les services configurés. Commencez par un petit nombre de systèmes pour contrôler les quotas.</p>
+        <p>Actualisez séparément les fiches des consoles depuis ScreenScraper : fabricant, dates, types de systèmes et logos, photos et fanarts disponibles.</p>
+        <div class="actions"><button class="bouton" id="gaming-systems-refresh" type="button">Scraper les informations et logos des consoles</button></div>
         <div class="actions"><button class="bouton" type="button" id="gaming-scrap-all">Tout cocher</button><button class="bouton" type="button" id="gaming-scrap-none">Tout décocher</button></div>
         <div id="gaming-scrap-systems" class="gaming-scrap-systems" aria-label="Systèmes à scraper"></div>
         <label for="gaming-hash-max">Taille maximale du calcul d’empreintes (Mo)</label><input id="gaming-hash-max" type="number" min="-1" step="1" value="512">
@@ -126,7 +139,26 @@
             </details>
         </div>
     </section>
+    <section role="tabpanel" id="services-help" aria-labelledby="tab-services-help" hidden>
+        <h2>Comptes des fournisseurs</h2>
+        <p>Chaque service a son propre compte et son propre rôle. Les clés enregistrées dans Gaming sont chiffrées et ne sont jamais réaffichées.</p>
+        <article class="gaming-provider-help">
+            <h3>ScreenScraper — métadonnées et médias</h3>
+            <p>Le compte membre est facultatif : il personnalise l’accès et peut donner droit à des quotas plus élevés. L’accès à l’API exige aussi des identifiants développeur distincts (ID et mot de passe développeur). Pour les demander, présentez le module sur le forum ScreenScraper.</p>
+            <p><a href="https://www.screenscraper.fr/membreinscription.php?action=membreinscription" target="_blank" rel="noopener noreferrer">Créer un compte ScreenScraper</a> · <a href="https://www.screenscraper.fr/webapi2.php" target="_blank" rel="noopener noreferrer">Documentation de l’API ScreenScraper</a></p>
+        </article>
+        <article class="gaming-provider-help">
+            <h3>IGDB — métadonnées et médias complémentaires</h3>
+            <p>IGDB utilise une application Twitch : connectez-vous avec un compte Twitch, activez l’authentification à deux facteurs, puis créez une application dans la console développeur Twitch. Copiez le Client ID et le Client Secret dans les champs IGDB de Gaming. Ils servent à obtenir le jeton d’accès API ; ils ne sont pas un compte utilisateur IGDB.</p>
+            <p><a href="https://dev.twitch.tv/docs/authentication/register-app/" target="_blank" rel="noopener noreferrer">Créer une application Twitch et ses identifiants</a> · <a href="https://api-docs.igdb.com/" target="_blank" rel="noopener noreferrer">Documentation API IGDB</a></p>
+        </article>
+        <article class="gaming-provider-help">
+            <h3>DeepL — traduction des descriptions</h3>
+            <p>Créez un compte DeepL API pour obtenir une clé API. DeepL ne recherche pas les jeux : il traduit les descriptions. Le mode Automatique essaie d’abord Argos en local et n’utilise DeepL qu’en cas d’échec si la clé est configurée. « DeepL uniquement » nécessite une clé active.</p>
+            <p><a href="https://www.deepl.com/en/pro-api" target="_blank" rel="noopener noreferrer">Créer un compte DeepL API</a> · <a href="https://developers.deepl.com/docs/getting-started/quickstart" target="_blank" rel="noopener noreferrer">Guide de démarrage de l’API DeepL</a></p>
+        </article>
+    </section>
 </section>
-<link rel="stylesheet" href="/gaming/assets/app.css?v=tabs1">
-<script src="/gaming/assets/settings.js?v=5" defer></script>
+<link rel="stylesheet" href="/gaming/assets/app.css?v=provider-help2">
+<script src="/gaming/assets/settings.js?v=7" defer></script>
 {% endblock %}

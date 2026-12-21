@@ -1,0 +1,38 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ t('gaming.navigation.systemes') }} — {{ t('gaming.module.nom') }}{% endblock %}
+
+{% block contenu %}
+<main class="gaming-settings gaming-systems" id="gaming-systems" aria-labelledby="gaming-systems-title">
+    <p><a href="/gaming">← {{ t('gaming.navigation.ludotheque') }}</a></p>
+    <h1 id="gaming-systems-title">{{ t('gaming.navigation.systemes') }}</h1>
+    <p>Fiches des consoles du catalogue Gaming, complétées avec ScreenScraper. Elles peuvent contenir les noms, le fabricant, les dates, le type et les logos, photos ou fanarts récupérés depuis Administration &gt; Gaming.</p>
+    <div class="gaming-systems-toolbar">
+        <label for="gaming-systems-search">Rechercher une console</label>
+        <input id="gaming-systems-search" type="search" placeholder="Nom, fabricant ou type…">
+        <label for="gaming-systems-brand">Fabricant</label>
+        <select id="gaming-systems-brand"><option value="">Tous les fabricants</option></select>
+        <label for="gaming-systems-type">Type de système</label>
+        <select id="gaming-systems-type"><option value="">Tous les types</option></select>
+        <span id="gaming-systems-status" role="status" aria-live="polite">Chargement…</span>
+    </div>
+    <section class="gaming-timeline-panel" aria-labelledby="gaming-timeline-title">
+        <div class="gaming-timeline-heading">
+            <div><p class="gaming-timeline-kicker">GÉNÉRATIONS DE JEU</p><h2 id="gaming-timeline-title">Frise chronologique</h2></div>
+            <p id="gaming-timeline-count" class="gaming-timeline-count" aria-live="polite"></p>
+        </div>
+        <div id="gaming-timeline" class="gaming-timeline-scroll" role="region" aria-label="Frise chronologique des consoles; défilement horizontal disponible"></div>
+        <div class="gaming-year-range">
+            <div class="gaming-year-range-heading"><label for="gaming-year-start">Période de commercialisation</label><output id="gaming-year-range-label" for="gaming-year-start gaming-year-end"></output></div>
+            <div class="gaming-range-inputs" aria-label="Choisir les années de début et de fin">
+                <input id="gaming-year-start" type="range" aria-label="Année de début">
+                <input id="gaming-year-end" type="range" aria-label="Année de fin">
+            </div>
+            <div class="gaming-year-range-ends"><span id="gaming-year-min-label"></span><span id="gaming-year-max-label"></span></div>
+        </div>
+    </section>
+    <div id="gaming-systems-list" class="gaming-systems-grid"></div>
+</main>
+<link rel="stylesheet" href="/gaming/assets/app.css?v=console-timeline2">
+<script src="/gaming/assets/systemes.js?v=2" defer></script>
+{% endblock %}
