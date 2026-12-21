@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ t('gaming.navigation.systemes') }} — {{ t('gaming.module.nom') }}{% endblock %}
+
+{% block contenu %}
+<main class="gaming-settings gaming-systems" id="gaming-systems" aria-labelledby="gaming-systems-title">
+    <p><a href="/gaming">← {{ t('gaming.navigation.ludotheque') }}</a></p>
+    <h1 id="gaming-systems-title">{{ t('gaming.navigation.systemes') }}</h1>
+    <p>Fiches des consoles du catalogue Gaming, complétées avec ScreenScraper. Elles peuvent contenir les noms, le fabricant, les dates, le type et les logos, photos ou fanarts récupérés depuis Administration &gt; Gaming.</p>
+    <div class="gaming-systems-toolbar">
+        <label for="gaming-systems-search">Rechercher une console</label>
+        <input id="gaming-systems-search" type="search" placeholder="Nom, fabricant ou type…">
+        <span id="gaming-systems-status" role="status" aria-live="polite">Chargement…</span>
+    </div>
+    <div id="gaming-systems-list" class="gaming-systems-grid"></div>
+</main>
+<link rel="stylesheet" href="/gaming/assets/app.css?v=console-page1">
+<script src="/gaming/assets/systemes.js?v=1" defer></script>
+{% endblock %}

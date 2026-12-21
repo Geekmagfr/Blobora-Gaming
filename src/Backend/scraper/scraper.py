@@ -623,6 +623,7 @@ class IGDB:
         self.session = session
         self.token = None
         self.platforms = {}
+        self.auth_error = ""
         self.enabled = bool(self.client_id and self.client_secret) and self._auth()
 
     def _auth(self):
@@ -631,10 +632,20 @@ class IGDB:
             r = self.session.post("https://id.twitch.tv/oauth2/token", timeout=30, params={
                 "client_id": self.client_id, "client_secret": self.client_secret,
                 "grant_type": "client_credentials"})
+            if r.status_code != 200:
+                self.auth_error = f"Twitch a refusé les identifiants (HTTP {r.status_code}). Vérifiez le Client ID et le Client Secret de l’application Twitch, ainsi que l’authentification à deux facteurs du compte."
+                return False
             r.raise_for_status()
             self.token = r.json()["access_token"]
             return True
+        except requests.Timeout:
+            self.auth_error = "Twitch ne répond pas dans le délai prévu. Vérifiez la connexion Internet de Portal puis réessayez."
+            return False
+        except requests.ConnectionError:
+            self.auth_error = "Portal ne peut pas joindre Twitch. Vérifiez sa connexion Internet et l’accès HTTPS sortant."
+            return False
         except (requests.RequestException, KeyError, ValueError) as exc:
+            self.auth_error = f"Réponse Twitch invalide ({type(exc).__name__}). Vérifiez la configuration de l’application puis réessayez."
             print(f"  ! IGDB désactivé : authentification impossible ({type(exc).__name__} : réseau ou identifiants).")
             return False
 
@@ -1382,17 +1393,17 @@ def run_test(service, cfg, session):
                 q = ss.quota()
                 msg = "Connexion réussie" + (" avec le compte utilisateur." if ss.user else " (sans compte utilisateur : quotas réduits).")
                 return out(True, msg, quota=q)
-            reasons = {401: "identifiants refusés ou API fermée aux non-membres", 403: "identifiants développeur refusés",
+            reasons = {401: "compte utilisateur refusé ou accès réservé aux membres ; vérifiez le compte ScreenScraper ou créez-en un", 403: "identifiants développeur refusés",
                        423: "API fermée", 426: "logiciel refusé", 429: "trop de requêtes, réessayez dans un instant",
                        430: "quota du jour atteint", 431: "quota de roms non reconnues atteint"}
             return out(False, f"Échec (code {code}) : {reasons.get(code, 'réponse inattendue')}.")
         if service == "igdb":
             if not (cfg["igdb_client_id"] and cfg["igdb_client_secret"]):
-                return out(False, "Client ID / Client Secret non renseignés.")
+                return out(False, "Client ID et Client Secret requis. Créez une application dans la console développeur Twitch, puis renseignez les deux champs IGDB.")
             with contextlib.redirect_stdout(io.StringIO()):
                 igdb = IGDB(cfg, session)
             return out(igdb.enabled, "Authentification Twitch/IGDB réussie." if igdb.enabled
-                       else "Authentification impossible : identifiants refusés ou service injoignable.")
+                       else igdb.auth_error or "Authentification impossible. Vérifiez les identifiants de l’application Twitch.")
         if not cfg["deepl_key"]:
             return out(False, "Clé DeepL non renseignée.")
         host = "api-free.deepl.com" if cfg["deepl_key"].endswith(":fx") else "api.deepl.com"
@@ -1401,9 +1412,19 @@ def run_test(service, cfg, session):
         if r.status_code == 200:
             d = r.json()
             return out(True, "Clé DeepL valide.", usage={"used": d.get("character_count"), "max": d.get("character_limit")})
-        return out(False, "Clé DeepL refusée." if r.status_code == 403 else f"Échec (code {r.status_code}).")
+        if r.status_code == 403:
+            return out(False, "DeepL a refusé la clé (HTTP 403). Vérifiez la clé API et le type de compte DeepL API.")
+        if r.status_code == 456:
+            return out(False, "Quota ou limite de caractères DeepL atteint (HTTP 456). Vérifiez l’utilisation et le forfait du compte.")
+        if r.status_code == 429:
+            return out(False, "DeepL limite temporairement les requêtes (HTTP 429). Attendez quelques instants puis réessayez.")
+        return out(False, f"DeepL a répondu avec HTTP {r.status_code}. Vérifiez la clé et l’état du service.")
+    except requests.Timeout:
+        return out(False, "Le délai de réponse a expiré. Vérifiez la connexion Internet de Portal puis réessayez.")
+    except requests.ConnectionError:
+        return out(False, "Portal ne peut pas joindre le fournisseur. Vérifiez sa connexion Internet et l’accès HTTPS sortant.")
     except requests.RequestException as exc:
-        return out(False, f"Service injoignable ({type(exc).__name__}).")
+        return out(False, f"Erreur de communication avec le fournisseur ({type(exc).__name__}). Vérifiez le réseau de Portal puis réessayez.")
     except (ValueError, KeyError, TypeError):
         return out(False, "Réponse illisible du service.")
 
@@ -1543,7 +1564,7 @@ def systems_refresh(cfg, session, with_media=True):
                     if not m or fmt not in SYS_FORMATS:
                         continue
                     rel = f"systems-media/{folder}/{kind}.{fmt}"
-                    dest = SCRIPT_DIR.parent / rel
+                    dest = systemlist.MEDIA_DIR / folder / f"{kind}.{fmt}"
                     crc = str(m.get("crc") or "").lower()
                     if dest.exists() and dest.stat().st_size > 0 and (not crc or file_crc(dest) == crc.zfill(8)):
                         kept[kind] = {"path": rel, "type": m.get("type"), "region": m.get("region") or "", "crc": crc}

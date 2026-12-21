@@ -25,6 +25,7 @@ import gamelist_edit as gl_edit
 import runner as scrap_runner
 import saves_catalog
 import save_readers
+import systemlist
 
 
 def fail(message):
@@ -182,6 +183,30 @@ def start_scrap(root, params, overrides=None):
     return {"ok": True, "started": True, "target": target, "total_systems": total}
 
 
+def start_systems_refresh():
+    """Lance en arrière-plan l’actualisation des fiches et visuels de consoles."""
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    previous = state_job()
+    if process_alive(previous.get("pid")):
+        raise RuntimeError("Un scraping est déjà en cours.")
+    command = [sys.executable, "-u", str(HERE / "scraper" / "scraper.py"), "--systems-refresh"]
+    if not scrap_runner.deps_ok():
+        raise RuntimeError("Le module Python « requests » est absent.")
+    command_file = RUNTIME / "scrap-command.json"
+    command_file.write_text(json.dumps({"commands": [command], "target": "Référentiel des systèmes",
+                                       "total_systems": 1, "overrides": []}), encoding="utf-8")
+    job = {"pid": 0, "target": "Référentiel des systèmes", "total_systems": 1,
+           "started": time.time(), "exit_code": None, "stopped": False}
+    save_job(job)
+    env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+    proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--run-scrap", str(command_file)],
+                            cwd=str(HERE), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env=env, start_new_session=(os.name != "nt"))
+    job["pid"] = proc.pid
+    save_job(job)
+    return {"ok": True, "started": True, "target": job["target"], "total_systems": 1}
+
+
 def run_scrap_process(command_file):
     command_path = Path(command_file).resolve()
     if RUNTIME.resolve() not in command_path.parents:
@@ -294,6 +319,11 @@ def run(data):
                 "systems": [system for result in results for system in result.get("systems", [])]}
     if op == "scrap-start":
         return start_scrap(root, p)
+    if op == "scrap-systems-refresh":
+        return start_systems_refresh()
+    if op == "systems-info":
+        return {"ok": True, "updated": systemlist.load_info().get("updated", ""),
+                "systems": systemlist.load()}
     if op == "scrap-override":
         return start_scrap(root, p, p.get("items") or [])
     if op == "scrap-status":

@@ -10,6 +10,7 @@ return [
     'navigation' => [
         'ludotheque' => 'Ludothèque',
         'television' => 'Mode TV',
+        'systemes' => 'Système et console',
         'sauvegardes' => 'Sauvegardes',
         'reglages' => 'Gaming',
         'reglages_resume' => 'Adresse Recalbox et réglages de la ludothèque.',

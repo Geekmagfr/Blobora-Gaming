@@ -101,6 +101,32 @@ body:has(.gaming-module.couch) {overflow:hidden}
 .gaming-settings #library-tools fieldset {border:0;margin:0}
 .gaming-settings #library-tools fieldset:disabled {opacity:.8}
 .gaming-settings #library-tools fieldset:disabled button {cursor:not-allowed}
+.gaming-settings [data-provider-form] {margin:12px 0;padding:12px 14px;border:1px solid #416583;border-radius:8px;background:#102338}
+.gaming-settings [data-provider-form] legend {font-size:1.05rem;font-weight:700;color:#dcf4ff}
+.gaming-settings [data-provider-form] input:not([type=checkbox]),.gaming-settings [data-provider-form] select {width:min(100%,560px)}
+.gaming-settings .provider-actions {display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 6px}
+.gaming-settings [data-provider-status] {min-height:1.4em;margin:8px 0 0}
+.gaming-settings .provider-success {color:#81e6ae}
+.gaming-settings .gaming-provider-help {padding:8px 16px 12px;margin:12px 0;border:1px solid #416583;border-radius:8px;background:#102338}
+.gaming-settings .gaming-provider-help h3 {margin-bottom:6px;color:#dcf4ff}
+.gaming-settings .gaming-provider-help a {color:#83e4ff}
+.gaming-systems .gaming-systems-toolbar {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0}
+.gaming-systems .gaming-systems-toolbar label {display:flex;flex-direction:column;gap:4px}
+.gaming-systems .gaming-systems-toolbar input {min-width:min(100%,320px);padding:10px 12px;border:1px solid #416583;border-radius:7px;background:#102338;color:inherit;font:inherit}
+.gaming-systems-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.gaming-console-card {min-width:0;padding:16px;border:1px solid #416583;border-radius:10px;background:#102338}
+.gaming-console-head {display:flex;align-items:center;gap:12px;min-height:64px}
+.gaming-console-head h2 {margin:0;font-size:1.15rem}
+.gaming-console-logo {width:72px;height:58px;object-fit:contain;flex:none}
+.gaming-console-placeholder {font-size:30px;flex:none}
+.gaming-console-card dl {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 12px;margin:12px 0 0}
+.gaming-console-card dt {font-weight:650;color:#a8c4dc}
+.gaming-console-card dd {margin:0;overflow-wrap:anywhere}
+.gaming-console-gallery {display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
+.gaming-console-media {margin:0;padding:5px;border:1px solid #416583;border-radius:7px}
+.gaming-console-media img {display:block;width:100%;height:100px;object-fit:contain}
+.gaming-console-media figcaption {margin-top:3px;color:#a8c4dc;font-size:.75rem;text-align:center}
+.gaming-systems-empty {grid-column:1/-1;padding:18px;border:1px dashed #416583;border-radius:8px}
 @media(max-width:680px){.gaming-tabs{display:grid;grid-template-columns:1fr}.gaming-tabs [role=tab]{padding:10px;text-align:left}}
 .gaming-save-open .gaming-save-cover {width:100%;height:220px;object-fit:contain;background:#0b1927;margin:0 0 8px}
 .gaming-identification {padding:12px 16px;margin:12px 0;border:1px solid #42617b;border-radius:8px}

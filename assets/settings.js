@@ -7,6 +7,7 @@ const log = document.querySelector("#gaming-scrap-log");
 const progress = document.querySelector("#gaming-scrap-progress");
 const startButton = document.querySelector("#gaming-scrap-start");
 const stopButton = document.querySelector("#gaming-scrap-stop");
+const systemsRefreshButton = document.querySelector("#gaming-systems-refresh");
 const systemsBox = document.querySelector("#gaming-scrap-systems");
 const estimateBox = document.querySelector("#gaming-scrap-estimate-result");
 const unmatchedBox = document.querySelector("#gaming-unmatched-list");
@@ -60,6 +61,7 @@ function renderSystems() {
 function updateButtons(running = !!timer) {
   startButton.disabled = running || !systemsBox.querySelector("input:checked") || !systemsBox.querySelector("input");
   stopButton.disabled = !running;
+  if (systemsRefreshButton) systemsRefreshButton.disabled = running;
 }
 async function loadConfiguration() {
   try {
@@ -95,37 +97,54 @@ async function loadConfiguration() {
   } catch (error) { show(error.message, true); }
 }
 
-document.querySelector("#gaming-scrap-form")?.addEventListener("submit", async event => {
+async function saveProvider(form) {
+  const set = Object.fromEntries([...form.querySelectorAll("[data-setting]")].map(input => [input.dataset.setting, input.value]));
+  const clearInputs = [...form.querySelectorAll("[data-clear-secret]:checked")];
+  const clear = clearInputs.map(input => input.dataset.clearSecret);
+  await post("/gaming/api/scrap/config", { set, clear });
+  clearInputs.forEach(input => { input.checked = false; });
+  for (const input of form.querySelectorAll('input[type="password"][data-setting]')) {
+    if (clear.includes(input.dataset.setting)) input.placeholder = "Non configuré";
+    else if (input.value) input.placeholder = "Valeur enregistrée ; laissez vide pour la conserver.";
+    input.value = "";
+  }
+}
+document.querySelectorAll("[data-provider-form]").forEach(form => form.addEventListener("submit", async event => {
   event.preventDefault();
-  const set = {
-    "screenscraper.user": document.querySelector("#gaming-ss-user").value,
-    "screenscraper.password": document.querySelector("#gaming-ss-pass").value,
-    "screenscraper.devid": document.querySelector("#gaming-ss-devid").value,
-    "screenscraper.devpassword": document.querySelector("#gaming-ss-devpassword").value,
-    "igdb.client_id": document.querySelector("#gaming-igdb-id").value,
-    "igdb.client_secret": document.querySelector("#gaming-igdb-secret").value,
-    "traduction.deepl_key": document.querySelector("#gaming-deepl").value,
-    "traduction.mode": document.querySelector("#gaming-translator").value,
-  };
-  const clear = [...document.querySelectorAll("[data-clear-secret]:checked")].map(input => input.dataset.clearSecret);
+  const status = form.querySelector("[data-provider-status]");
+  status.textContent = "Enregistrement des réglages…";
+  status.classList.remove("erreur", "provider-success");
   try {
-    await post("/gaming/api/scrap/config", { set, clear });
-    document.querySelectorAll("[data-clear-secret]").forEach(input => { input.checked = false; });
-    for (const id of ["#gaming-ss-pass", "#gaming-ss-devid", "#gaming-ss-devpassword", "#gaming-igdb-id", "#gaming-igdb-secret", "#gaming-deepl"]) document.querySelector(id).value = "";
-    show("Réglages de scraping enregistrés. Les secrets ont été chiffrés.");
-    await loadConfiguration();
-  } catch (error) { show(error.message, true); }
-});
+    await saveProvider(form);
+    status.textContent = `Réglages ${form.dataset.provider} enregistrés. Les secrets sont chiffrés.`;
+    status.classList.add("provider-success");
+  } catch (error) {
+    status.textContent = `Enregistrement impossible : ${error.message}`;
+    status.classList.add("erreur");
+  }
+}));
 for (const button of document.querySelectorAll("[data-test]")) button.addEventListener("click", async () => {
-  show(`Test ${button.dataset.test} en cours…`);
+  const form = button.closest("[data-provider-form]");
+  const status = form.querySelector("[data-provider-status]");
+  status.textContent = `Enregistrement des champs puis test ${button.dataset.test}…`;
+  status.classList.remove("erreur", "provider-success");
+  button.disabled = true;
   try {
+    await saveProvider(form);
     const response = await post("/gaming/api/scrap/test", { service: button.dataset.test });
     const result = response.result || {};
-    if (result.error || result.ok === false) throw new Error(result.error || result.message || "Le service a refusé le test.");
-    let summary = `Test ${button.dataset.test} : ${result.message || (result.ok ? "connexion établie." : "échec.")}`;
+    let summary = result.message || result.error || (result.ok ? "Connexion établie." : "Le service a refusé le test sans fournir de détail.");
     if (result.quota?.max) summary += ` Quota du jour : ${result.quota.used || 0} / ${result.quota.max}.`;
-    show(summary, !result.ok);
-  } catch (error) { show(error.message, true); }
+    if (result.usage?.max !== undefined) summary += ` Utilisation DeepL : ${result.usage.used || 0} / ${result.usage.max} caractères.`;
+    status.textContent = `${result.ok ? "Test réussi" : "Échec du test"} : ${summary}`;
+    status.classList.toggle("erreur", !result.ok);
+    status.classList.toggle("provider-success", !!result.ok);
+  } catch (error) {
+    status.textContent = `Test impossible : ${error.message}. Vérifiez la configuration enregistrée et la connexion de Portal.`;
+    status.classList.add("erreur");
+  } finally {
+    button.disabled = false;
+  }
 });
 
 function beginPolling() {
@@ -144,7 +163,10 @@ async function readStatus() {
     progress.value = Math.round((data.progress?.fraction || 0) * 100);
     if (!data.running && timer) {
       clearInterval(timer); timer = null; updateButtons(false);
-      show(data.stopped ? "Scraping arrêté." : data.exit_code === 0 ? "Scraping terminé." : "Scraping terminé avec une erreur ; consultez le journal.", data.exit_code !== 0 && !data.stopped);
+      const systemsRefresh = data.target === "Référentiel des systèmes";
+      show(data.stopped ? "Scraping arrêté." : data.exit_code === 0
+        ? (systemsRefresh ? "Fiches des consoles et visuels actualisés." : "Scraping terminé.")
+        : (systemsRefresh ? "Échec de l’actualisation des consoles ; consultez le journal." : "Scraping terminé avec une erreur ; consultez le journal."), data.exit_code !== 0 && !data.stopped);
       await loadUnmatched();
     }
   } catch (error) {
@@ -159,6 +181,15 @@ startButton?.addEventListener("click", async () => {
     nextLine = 0; log.textContent = ""; progress.value = 0;
     await post("/gaming/api/scrap/start", scrapeOptions());
     show("Scraping lancé. Il continue sur Portal si vous quittez cette page.");
+    beginPolling();
+  } catch (error) { show(error.message, true); }
+});
+systemsRefreshButton?.addEventListener("click", async () => {
+  if (timer) return show("Un scraping est déjà en cours. Attendez sa fin avant d’actualiser les consoles.", true);
+  try {
+    nextLine = 0; log.textContent = ""; progress.value = 0;
+    await post("/gaming/api/scrap/systems-refresh", {});
+    show("Actualisation ScreenScraper des fiches de consoles et des visuels lancée.");
     beginPolling();
   } catch (error) { show(error.message, true); }
 });
