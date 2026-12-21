@@ -972,6 +972,42 @@ async function renderLinkedSaves(game, panel) {
 }
 
 let opener = null;
+function nativeTitleId(game) {
+  const known = String(game.titleId || "").toUpperCase();
+  if (/^(?:01|04)[A-F0-9]{14}$/.test(known)) return known;
+  const match = String(game.path || game.file || "").toUpperCase().match(/(?:01|04)[A-F0-9]{14}/);
+  return match ? match[0] : "";
+}
+function launchNativeGame(game, output) {
+  output.className = "emsg";
+  output.textContent = "Lancement du jeu natif…";
+  api("/gaming/api/local/native-play?source=local", {
+    system: game.system, path: fileOf(game), title_id: nativeTitleId(game),
+  }).then(result => {
+    output.className = result.ok ? "emsg ok" : "emsg bad";
+    output.textContent = result.ok
+      ? `▶ Lancement envoyé à ${result.platform}.`
+      : "✗ " + (result.error || "Le jeu n’a pas pu être lancé.");
+  });
+}
+async function addNativePlayButton(game, actions, output, dialog) {
+  if (game.remote || game.nativePlay === false) return;
+  const query = new URLSearchParams({ system: game.system, path: fileOf(game), title_id: nativeTitleId(game), source: "local" });
+  try {
+    const result = await fetch("/gaming/api/local/native-play?" + query, { cache: "no-store" }).then(r => r.json());
+    if (!result.ok || !result.available) { game.nativePlay = false; return; }
+    game.nativePlay = result.platform;
+    if (!dialog.open || state.currentId !== game.id || !actions.isConnected) return;
+    const isMac = result.platform === "macOS";
+    const button = el("button", {
+      class: "btn primary", type: "button", text: isMac ? "▶ Jouer sur Mac" : "▶ Jouer sous Windows",
+      onclick: () => launchNativeGame(game, output),
+    });
+    actions.insertBefore(button, actions.firstChild);
+  } catch (_) {
+    game.nativePlay = false;
+  }
+}
 function openGame(g, noHash) {
   const dlg = $("#dlg");
   if (!dlg.open) opener = document.activeElement;
@@ -982,6 +1018,7 @@ function openGame(g, noHash) {
   }
   const playMsg = el("div", { class: "emsg", role: "status" });
   const playBtn = g.remote ? el("button", { class: "btn primary", type: "button", text: "▶ Jouer sur la Recalbox", onclick: () => launchRemote(g, playMsg) }) : null;
+  const actions = el("div", {});
   const fav = el("button", { class: "btn", type: "button", "aria-pressed": favs.has(g.id) ? "true" : "false", text: "★ Favori" });
   fav.onclick = async () => {
     await setFavorite(g, !favs.has(g.id));
@@ -1051,9 +1088,11 @@ function openGame(g, noHash) {
     tabList.append(saveTab);
   }
   dlg.replaceChildren(
-    el("div", { class: "dhead" }, el("h2", { text: g.name }), el("div", {}, playBtn, playBtn ? " " : null, editBtn, editBtn ? " " : null, fav, " ", close)),
+    el("div", { class: "dhead" }, el("h2", { text: g.name }), actions),
     hasLinkedSaves ? tabList : null, infoPanel, hasLinkedSaves ? savePanel : null);
+  actions.append(...[playBtn, playBtn ? " " : null, editBtn, editBtn ? " " : null, fav, " ", close].filter(item => item !== null));
   if (!dlg.open) dlg.showModal();
+  addNativePlayButton(g, actions, playMsg, dlg);
   if (!noHash) history.replaceState(null, "", "#" + encodeURIComponent(g.id));
 }
 

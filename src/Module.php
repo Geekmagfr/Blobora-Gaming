@@ -70,6 +70,8 @@ final class Module extends ModuleAbstrait
         $routes->get('/gaming/api/systems', [GamingController::class, 'apiSystemes'], ['nom' => 'gaming.api.systemes', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/library', [GamingController::class, 'apiBibliotheque'], ['nom' => 'gaming.api.bibliotheque', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/local/file', [GamingController::class, 'apiFichierLocal'], ['nom' => 'gaming.api.fichier_local', 'permission' => Permissions::ACCEDER]);
+        $routes->get('/gaming/api/local/native-play', [GamingController::class, 'apiNatifDisponible'], ['nom' => 'gaming.api.natif.disponible', 'permission' => Permissions::ACCEDER]);
+        $routes->post('/gaming/api/local/native-play', [GamingController::class, 'apiLancerNatif'], ['nom' => 'gaming.api.natif.lancer', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/remote/game', [GamingController::class, 'apiJeu'], ['nom' => 'gaming.api.jeu', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/remote/media', [GamingController::class, 'apiMedia'], ['nom' => 'gaming.api.media', 'permission' => Permissions::ACCEDER]);
         $routes->get('/gaming/api/remote/status', [GamingController::class, 'apiStatut'], ['nom' => 'gaming.api.statut', 'permission' => Permissions::ACCEDER]);

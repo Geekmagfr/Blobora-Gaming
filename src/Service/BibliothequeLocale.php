@@ -228,6 +228,120 @@ final class BibliothequeLocale
         return ['contenu' => (string) file_get_contents($chemin), 'type' => $mime];
     }
 
+    /** Indique si le fichier de cette fiche possède une version native lançable sur l’OS du Portal. */
+    public function cibleNative(string $systeme, string $relatif, string $titleId = ''): ?array
+    {
+        $famille = PHP_OS_FAMILY;
+        if (!in_array($famille, ['Darwin', 'Windows'], true)) {
+            return null;
+        }
+        $index = 0;
+        if (preg_match('/^@(\d+)\|(.*)$/D', $systeme, $parts)) {
+            $index = (int) $parts[1];
+            $systeme = $parts[2];
+        }
+        $racines = $this->racines();
+        if (!isset($racines[$index]) || '' === $systeme || str_contains($systeme, '/') || str_contains($systeme, '\\')) {
+            return null;
+        }
+        $racine = $racines[$index];
+        $dossier = '@root' === $systeme ? $racine : realpath($racine.'/'.$systeme);
+        if (false === $dossier || ($dossier !== $racine && !str_starts_with($dossier, $racine.'/'))) {
+            return null;
+        }
+        $relatif = str_replace('\\', '/', $relatif);
+        if ('' === $relatif || str_contains($relatif, "\0") || str_starts_with($relatif, '/') || preg_match('~(?:^|/)\.\.(?:/|$)~', $relatif)) {
+            return null;
+        }
+        $relatif = preg_replace('~^(?:\./)+~', '', $relatif) ?? $relatif;
+        $chemin = realpath($dossier.'/'.$relatif);
+        if (false === $chemin || !str_starts_with($chemin, $dossier.'/')) {
+            return null;
+        }
+
+        if ('Windows' === $famille) {
+            return is_file($chemin) && 'exe' === strtolower(pathinfo($chemin, PATHINFO_EXTENSION))
+                ? ['path' => $chemin, 'platform' => 'Windows'] : null;
+        }
+
+        $directApp = is_dir($chemin) && 'app' === strtolower(pathinfo($chemin, PATHINFO_EXTENSION))
+            && is_file($chemin.'/Contents/Info.plist') && is_dir($chemin.'/Contents/MacOS');
+        if ($directApp) {
+            return ['path' => $chemin, 'platform' => 'macOS'];
+        }
+        $titleId = strtoupper(trim($titleId));
+        if (!preg_match('/^(?:01|04)[A-F0-9]{14}$/D', $titleId)) {
+            return null;
+        }
+        $jeu = is_dir($chemin) ? $chemin : dirname($chemin);
+        $dossiers = array_unique([$jeu, $jeu.'/MacOS']);
+        $applications = [];
+        if (is_dir($chemin) && 'app' === strtolower(pathinfo($chemin, PATHINFO_EXTENSION))) {
+            $applications[] = $chemin;
+        }
+        foreach ($dossiers as $parent) {
+            if (!is_dir($parent) || !is_readable($parent)) {
+                continue;
+            }
+            try {
+                foreach (new \DirectoryIterator($parent) as $entree) {
+                    if (!$entree->isDot() && $entree->isDir() && !$entree->isLink()
+                        && 'app' === strtolower(pathinfo($entree->getFilename(), PATHINFO_EXTENSION))) {
+                        $applications[] = $entree->getPathname();
+                    }
+                }
+            } catch (\UnexpectedValueException) {
+                continue;
+            }
+        }
+        foreach (array_unique($applications) as $application) {
+            $reel = realpath($application);
+            if (false === $reel || !str_starts_with($reel, $dossier.'/') || is_link($application) || !is_dir($reel)) {
+                continue;
+            }
+            $manifeste = $reel.'/Contents/Resources/dm/launcher.json';
+            if (!is_file($manifeste) || is_link($manifeste) || filesize($manifeste) > 2_000_000) {
+                continue;
+            }
+            try {
+                $donnees = json_decode((string) file_get_contents($manifeste), true, 32, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                continue;
+            }
+            if (is_array($donnees) && strtoupper((string) ($donnees['game'] ?? '')) === $titleId) {
+                return ['path' => $reel, 'platform' => 'macOS'];
+            }
+        }
+
+        return null;
+    }
+
+    /** Lance la version native validée par cibleNative(). */
+    public function lancerNatif(string $systeme, string $relatif, string $titleId = ''): string
+    {
+        $cible = $this->cibleNative($systeme, $relatif, $titleId);
+        if (null === $cible) {
+            throw new RuntimeException('Aucune application native compatible avec cet ordinateur n’a été trouvée pour ce jeu.');
+        }
+        $devNull = 'Windows' === $cible['platform'] ? 'NUL' : '/dev/null';
+        $descripteurs = [0 => ['file', $devNull, 'r'], 1 => ['file', $devNull, 'w'], 2 => ['file', $devNull, 'w']];
+        if ('macOS' === $cible['platform']) {
+            $commande = ['/usr/bin/open', '-a', $cible['path']];
+        } else {
+            $commande = 'start "" /B '.escapeshellarg($cible['path']);
+        }
+        $processus = @proc_open($commande, $descripteurs, $tubes, dirname($cible['path']));
+        if (!is_resource($processus)) {
+            throw new RuntimeException('Le système n’a pas pu démarrer l’application native.');
+        }
+        $code = proc_close($processus);
+        if (0 !== $code) {
+            throw new RuntimeException('Le système a refusé le lancement de l’application native.');
+        }
+
+        return $cible['platform'];
+    }
+
     private function racine(): string
     {
         $racines = $this->racines();

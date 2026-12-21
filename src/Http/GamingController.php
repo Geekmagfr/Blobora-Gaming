@@ -329,6 +329,43 @@ final class GamingController extends ControleurAbstrait
         }
     }
 
+    public function apiNatifDisponible(Request $requete): Response
+    {
+        if ('local' !== $this->sourceConsultation($requete)) {
+            return $this->privee(Response::json(['ok' => true, 'available' => false]));
+        }
+        $systeme = $requete->query('system', '');
+        $chemin = $requete->query('path', '');
+        $titleId = $requete->query('title_id', '');
+        if (!is_string($systeme) || !is_string($chemin) || !is_string($titleId)) {
+            return $this->erreurApi('Paramètres de jeu natif invalides.', 422);
+        }
+        $cible = $this->locale->cibleNative($systeme, $chemin, $titleId);
+
+        return $this->privee(Response::json(['ok' => true, 'available' => null !== $cible, 'platform' => $cible['platform'] ?? null]));
+    }
+
+    public function apiLancerNatif(Request $requete): Response
+    {
+        try {
+            $donnees = json_decode($requete->corps(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return $this->erreurApi('Requête JSON invalide.', 400);
+        }
+        if ('local' !== $this->sourceConsultation($requete) || !is_array($donnees)
+            || !is_string($donnees['system'] ?? null) || !is_string($donnees['path'] ?? null)
+            || !is_string($donnees['title_id'] ?? '')) {
+            return $this->erreurApi('Paramètres de jeu natif invalides.', 422);
+        }
+        try {
+            $platform = $this->locale->lancerNatif($donnees['system'], $donnees['path'], $donnees['title_id']);
+
+            return $this->privee(Response::json(['ok' => true, 'platform' => $platform]));
+        } catch (RuntimeException $e) {
+            return $this->erreurApi($e->getMessage(), 422);
+        }
+    }
+
     public function apiJeu(Request $requete): Response
     {
         try {
